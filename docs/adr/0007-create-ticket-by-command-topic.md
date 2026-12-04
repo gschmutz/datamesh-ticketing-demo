@@ -1,0 +1,10 @@
+# Tickets are created by commands on a ticketing-owned Kafka topic
+
+Callers that create tickets automatically, such as the voice bot, no longer call the legacy REST API. They post a JSON request to the ticketing **Front Door**, which assigns a **Request Id**, validates and Avro-encodes it, and writes it to the **Command Topic** `create-ticket-command`. A command handler owned by the ticketing domain turns each command into a call of the legacy REST API, using the request id as `Idempotency-Key`. The legacy system stays unchanged and knows nothing about Kafka; the UI, MCP server and manual entry keep using the synchronous API.
+
+Why: the caller no longer depends on the legacy system being up, commands are buffered, replayable and traceable, and the inbound interface of the domain is as explicit as its outbound data products. The cost is that creation becomes asynchronous: the front door answers 202 with the request id, and the ticket appears a moment later.
+
+* **No data contract.** A command topic is not a data product, nobody consumes a dataset from it. Its contract is the Avro schema in Schema Registry (`domains/ticketing/commands`, BACKWARD), which the front door enforces. An ODPS input port does not fit either: there it means data a product consumes from another product.
+* **No result topic.** The caller finds its ticket through `requestId`, which `ticket-state` (and the read model) now carry, taken from the legacy `idempotency_key` table by the adapter. A command the legacy system refuses (400/409) is published on `create-ticket-rejected`, keyed by request id. An unreachable legacy system is retried with backoff and blocks the partition, so no command is lost or reordered.
+* **Retries by the caller create a second ticket.** The front door assigns a new request id per request and cannot tell a retry from a new request.
+* **Alternatives rejected:** the bot calling the REST API directly (couples it to the legacy system's availability); the Chat & Voice adapter deriving commands from conversations (couples the two domains); a dedicated result topic (more surface; the existing state topic already answers the question).

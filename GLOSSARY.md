@@ -1,0 +1,45 @@
+# Data Mesh Platform
+
+The shared vocabulary of the data mesh showcase: how domains wrap traditional systems with modern adapters and publish operational data products.
+
+## Language
+
+**Domain**:
+A business area, such as ticketing or chat and voice, that owns its **Legacy System**, **Adapter** and **Data Products**.
+_Avoid_: Module, service
+
+**Legacy System**:
+A traditional system that publishes no events and has no knowledge of the event platform; it may be an application we built or an external product.
+_Avoid_: Source system, monolith
+
+**Adapter**:
+A modern component that turns the output of a **Legacy System** into events and exposes them as **Data Products**, without changing the legacy system.
+_Avoid_: Connector, integration, wrapper
+
+**Data Product**:
+An operational dataset owned by a **Domain**, offered to consumers through one or more **Output Ports** under a **Data Contract**.
+_Avoid_: Feed, topic, dataset
+
+**Output Port**:
+The interface through which consumers read a **Data Product**, such as a Kafka topic or a **Read Model**.
+_Avoid_: Endpoint, channel
+
+**Read Model**:
+A queryable relational **Output Port** in PostgreSQL, modelled in third normal form and kept up to date from a **Data Product**'s Kafka topic.
+_Avoid_: Replica, reporting database
+
+**Internal Topic**:
+A Kafka topic private to a **Domain**, such as the raw output of its **Legacy System**; it has no **Data Contract** and outside consumers must not read it.
+_Avoid_: Raw topic, staging topic
+
+**Data Product Descriptor**:
+The machine-readable description of a **Data Product** (ODPS): its name, owner and **Output Ports**, each referencing a **Data Contract**.
+_Avoid_: Product spec, metadata file
+
+**Data Contract**:
+The machine-readable agreement for what an **Output Port** delivers (ODCS): schema, quality and service levels.
+_Avoid_: Schema, descriptor
+
+**Platform**:
+The shared infrastructure (event backbone and schema registry) used by all **Domains**.
+_Avoid_: Infrastructure, backbone

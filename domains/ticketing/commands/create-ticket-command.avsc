@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "CreateTicketCommand",
+  "namespace": "io.github.gschmutz.datamesh.ticketing.command",
+  "doc": "Command: create a ticket in the ticketing system. Topic create-ticket-command, key and Kafka header 'requestId' = the request id assigned by the front door. Not a data product, so it has no data contract; this schema is its contract.",
+  "fields": [
+    {"name": "title", "type": "string", "doc": "Not blank, at most 200 characters"},
+    {"name": "description", "type": ["null", "string"], "default": null},
+    {"name": "priority", "type": {"type": "enum", "name": "CommandPriority", "symbols": ["LOW", "MEDIUM", "HIGH", "CRITICAL"], "default": "MEDIUM"}, "doc": "The front door defaults it to MEDIUM when the caller omits it"},
+    {"name": "reporter", "type": "string", "doc": "Who reports the ticket, e.g. voicebot. Not blank, at most 100 characters"}
+  ]
+}

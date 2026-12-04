@@ -1,0 +1,17 @@
+# Redpanda Connect stream: receives the webhook of the (external, unchanged) voice bot and writes its
+# Raw Payload, exactly as sent, to the internal topic. Mapping happens later in the Python adapter, so the
+# original payload stays replayable. Adapted from datamesh-demo (customer-interaction-data-product).
+input:
+  http_server:
+    address: 0.0.0.0:28741
+    path: /aristech
+    allowed_verbs: [POST]
+  processors:
+    # fail early (HTTP 400 is not produced in streams mode, the message is dropped and logged) on invalid JSON
+    - mapping: |
+        root = content().parse_json()
+
+output:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topic: chatvoice.internal.bot.raw

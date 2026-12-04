@@ -1,0 +1,9 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing?currentSchema=legacy}
+    username: ${DB_USER:ticketing}
+    password: ${DB_PASSWORD:ticketing}
+  thymeleaf:
+    cache: false

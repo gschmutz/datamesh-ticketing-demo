@@ -1,0 +1,3 @@
+# Ticket State has a Kafka port and a PostgreSQL read model port
+
+The `ticket-state` Data Product offers two Output Ports, each with its own ODCS contract under one ODPS descriptor: the compacted Kafka topic and a third-normal-form PostgreSQL Read Model in its own schema, filled by a Spring Kafka consumer in the Adapter. We chose one product with two ports over two products because both hold the same data in different shapes, and a consumer in the Adapter over a JDBC sink because the nested comments cannot be normalized by a plain sink. The read model is eventually consistent and read-only for consumers.

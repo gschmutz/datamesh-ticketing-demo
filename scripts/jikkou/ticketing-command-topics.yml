@@ -1,0 +1,10 @@
+# Command side of the ticketing domain. Not data products: no data contract, the Avro schema in
+# domains/ticketing/commands is the contract. Owned by the ticketing domain.
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  - metadata: {name: 'create-ticket-command'}
+    spec: {partitions: 1, replicas: 1, configs: {cleanup.policy: delete, retention.ms: 604800000}}
+  - metadata: {name: 'create-ticket-rejected'}
+    spec: {partitions: 1, replicas: 1, configs: {cleanup.policy: delete, retention.ms: 604800000}}

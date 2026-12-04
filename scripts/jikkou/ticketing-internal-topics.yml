@@ -1,0 +1,28 @@
+# INTERNAL topics of the ticketing domain: raw change records of the legacy tables written by Debezium.
+# Not a data product - no contract, outside consumers must not read them. Created up front so the
+# adapter's Kafka Streams topology never starts before its source topics exist.
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  - metadata:
+      name: 'ticketing.internal.legacy.ticket'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact
+  - metadata:
+      name: 'ticketing.internal.legacy.comment'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact
+  - metadata:
+      name: 'ticketing.internal.legacy.idempotency_key'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact

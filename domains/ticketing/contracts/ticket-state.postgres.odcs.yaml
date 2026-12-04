@@ -1,0 +1,68 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the PostgreSQL read model output port
+apiVersion: v3.2.0
+kind: DataContract
+id: ticketing.ticket-state.postgres
+name: ticket-state (PostgreSQL read model)
+version: 1.0.0
+status: active
+domain: ticketing
+dataProduct: ticket-state
+description:
+  purpose: Relational, read-only access to the latest state of each ticket.
+  usage: Connect with the read-only role readmodel_reader and query schema readmodel.
+  limitations: >-
+    Eventually consistent with the legacy ticketing system (no lag is promised). Consumers have read access only and
+    must never use the legacy schema.
+servers:
+  - server: local
+    type: postgres
+    host: postgresql
+    port: 5432
+    database: ticketing
+    schema: readmodel
+schema:
+  - name: ticket
+    logicalType: object
+    physicalType: table
+    properties:
+      - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true}
+      - {name: title, logicalType: string, physicalType: varchar(200), required: true}
+      - {name: description, logicalType: string, physicalType: text}
+      - {name: priority_code, logicalType: string, physicalType: varchar(10), required: true, description: References priority.code}
+      - {name: status_code, logicalType: string, physicalType: varchar(12), required: true, description: References status.code}
+      - {name: reporter_id, logicalType: integer, physicalType: bigint, required: true, description: References person.id}
+      - {name: assignee_id, logicalType: integer, physicalType: bigint, description: References person.id}
+      - {name: request_id, logicalType: string, physicalType: varchar(200), unique: true, description: "Idempotency key the ticket was created with (the request id returned by the create-ticket front door). Null if created without a key."}
+      - {name: created_at, logicalType: timestamp, physicalType: timestamptz, required: true}
+      - {name: updated_at, logicalType: timestamp, physicalType: timestamptz, required: true}
+  - name: comment
+    logicalType: object
+    physicalType: table
+    properties:
+      - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true}
+      - {name: ticket_id, logicalType: integer, physicalType: bigint, required: true, description: References ticket.id}
+      - {name: author_id, logicalType: integer, physicalType: bigint, required: true, description: References person.id}
+      - {name: text, logicalType: string, physicalType: text, required: true}
+      - {name: created_at, logicalType: timestamp, physicalType: timestamptz, required: true}
+  - name: person
+    logicalType: object
+    physicalType: table
+    description: Reporters, assignees and comment authors, stored once by name.
+    properties:
+      - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true}
+      - {name: name, logicalType: string, physicalType: varchar(100), required: true, unique: true}
+  - name: status
+    logicalType: object
+    physicalType: table
+    properties:
+      - {name: code, logicalType: string, physicalType: varchar(12), required: true, primaryKey: true}
+      - {name: sort_order, logicalType: integer, physicalType: smallint, required: true}
+  - name: priority
+    logicalType: object
+    physicalType: table
+    properties:
+      - {name: code, logicalType: string, physicalType: varchar(10), required: true, primaryKey: true}
+      - {name: sort_order, logicalType: integer, physicalType: smallint, required: true}
+customProperties:
+  - {property: consistency, value: eventual}
+  - {property: access, value: read-only}

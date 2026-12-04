@@ -1,0 +1,28 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the conversation-event data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: chatvoice.conversation-event
+name: conversation-event
+version: 1.0.0
+status: draft
+domain: chatvoice
+type: operational
+description:
+  purpose: One immutable fact for every conversation a bot has handled, by voice or chat.
+  usage: >-
+    Consume the Kafka topic to react to conversations, or join it with the ticketing domain's ticket-state
+    through the optional ticketId.
+  limitations: >-
+    Only a voice bot exists today (channel is always VOICE). The bot sends no timestamp, so receivedAt is the time the
+    adapter received the message. Contains personal data (customerNumber, postalCode); no masking is applied yet.
+tags: [chatvoice, operational, pii, data-mesh-demo]
+outputPorts:
+  - id: chatvoice.conversation-event.kafka
+    name: conversation-event-kafka
+    description: Kafka topic, keyed by conversation id, one Avro record per conversation, retained for 7 days.
+    type: kafka
+    version: 1.0.0
+    contractId: chatvoice.conversation-event.kafka
+customProperties:
+  - property: internalTopics
+    value: "chatvoice.internal.* are private to the chatvoice domain and not part of this product"

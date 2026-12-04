@@ -1,0 +1,63 @@
+# Front door of the ticketing domain for callers that cannot write to Kafka (e.g. the voice bot).
+# POST /create-ticket with a JSON ticket -> the request is validated, given a request id, Avro-encoded
+# against the registered schema create-ticket-command-value and written to the command topic.
+# Answers 202 {"requestId": "..."} as soon as Kafka has the command (the ticket does not exist yet),
+# or 400 {"error": "..."} for an invalid request. No authentication (demo).
+input:
+  http_server:
+    address: 0.0.0.0:28740
+    path: /create-ticket
+    allowed_verbs: [POST]
+    sync_response:
+      status: '${! meta("http_status").or("202") }'
+      headers:
+        Content-Type: application/json
+
+pipeline:
+  processors:
+    - try:
+        - mapping: |
+            meta requestId = uuid_v4()
+            let c = content().parse_json().catch(null)
+            root = if $c.type() != "object" { throw("request body must be a JSON object") }
+            root = if $c.title.type() != "string" || $c.title.trim() == "" { throw("title is required") }
+            root = if $c.title.length() > 200 { throw("title must not be longer than 200 characters") }
+            root = if $c.reporter.type() != "string" || $c.reporter.trim() == "" { throw("reporter is required") }
+            root = if $c.reporter.length() > 100 { throw("reporter must not be longer than 100 characters") }
+            root = if $c.description != null && $c.description.type() != "string" { throw("description must be a string") }
+            root = {
+              "title": $c.title.trim(),
+              "description": $c.description.or(null),
+              "priority": $c.priority.or("MEDIUM").string().uppercase(),
+              "reporter": $c.reporter.trim()
+            }
+        # structural check: unknown priority, wrong types etc. are rejected by the schema
+        - schema_registry_encode:
+            url: ${KAFKA_SCHEMA_REGISTRY_URL}
+            subject: create-ticket-command-value
+            avro_raw_json: true
+    - catch:
+        - mapping: |
+            meta http_status = "400"
+            root = {"error": error().re_replace_all("^failed assignment \\(line \\d+\\): ", "")}
+
+output:
+  switch:
+    cases:
+      - check: 'meta("http_status").or("") == "400"'
+        output:
+          sync_response: {}
+      - output:
+          broker:
+            pattern: fan_out_sequential
+            outputs:
+              - kafka_franz:
+                  seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+                  topic: create-ticket-command
+                  key: '${! meta("requestId") }'
+                  metadata:
+                    include_patterns: ["^requestId$"]
+              - sync_response: {}
+                processors:
+                  - mapping: |
+                      root = {"requestId": meta("requestId")}

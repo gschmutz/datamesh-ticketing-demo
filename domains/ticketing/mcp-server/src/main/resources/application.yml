@@ -1,0 +1,14 @@
+server:
+  port: 8080
+spring:
+  ai:
+    mcp:
+      server:
+        name: ticketing-mcp-server
+        version: 1.0.0
+        type: SYNC
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+legacy:
+  url: ${LEGACY_URL:http://localhost:8085}

@@ -1,0 +1,34 @@
+{
+  "name": "ticketing-legacy-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgresql",
+    "database.port": "5432",
+    "database.user": "debezium",
+    "database.password": "debezium",
+    "database.dbname": "ticketing",
+    "topic.prefix": "ticketing.internal",
+    "plugin.name": "pgoutput",
+    "slot.name": "ticketing_slot",
+    "publication.name": "ticketing_pub",
+    "publication.autocreate.mode": "disabled",
+    "table.include.list": "legacy.ticket,legacy.comment,legacy.idempotency_key",
+    "snapshot.mode": "initial",
+    "decimal.handling.mode": "string",
+
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+
+    "transforms": "unwrap",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.delete.handling.mode": "drop",
+    "transforms.unwrap.drop.tombstones": "true",
+
+    "topic.creation.default.replication.factor": "1",
+    "topic.creation.default.partitions": "1",
+    "topic.creation.default.cleanup.policy": "compact"
+  }
+}

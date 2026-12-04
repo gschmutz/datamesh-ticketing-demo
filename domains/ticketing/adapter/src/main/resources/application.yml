@@ -1,0 +1,22 @@
+adapter:
+  kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
+  schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  ticket-topic: ticketing.internal.legacy.ticket
+  comment-topic: ticketing.internal.legacy.comment
+  idempotency-key-topic: ticketing.internal.legacy.idempotency_key
+  state-topic: ticket-state
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing?currentSchema=readmodel}
+    username: ${DB_USER:readmodel_writer}
+    password: ${DB_PASSWORD:readmodel_writer}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: ticketing-readmodel
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+      properties:
+        schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+        specific.avro.reader: false

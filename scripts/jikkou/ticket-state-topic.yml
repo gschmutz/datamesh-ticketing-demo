@@ -1,0 +1,17 @@
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  - metadata:
+      name: 'ticket-state'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact
+        # DEMO ONLY: aggressive compaction so the effect is visible within seconds.
+        # Do not use in production: it creates many tiny segments and constant cleaner load.
+        segment.ms: 10000
+        min.cleanable.dirty.ratio: 0.01
+        delete.retention.ms: 1000
+        min.compaction.lag.ms: 0

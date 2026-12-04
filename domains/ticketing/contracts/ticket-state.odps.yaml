@@ -1,0 +1,34 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the ticket-state data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: ticketing.ticket-state
+name: ticket-state
+version: 1.0.0
+status: active
+domain: ticketing
+type: operational
+description:
+  purpose: Complete latest state of every ticket (including its comments) of the legacy ticketing system.
+  usage: >-
+    Consume the Kafka topic for event-driven integration, or query the PostgreSQL read model for
+    relational access. Both ports carry the same data in different shapes.
+  limitations: >-
+    Derived from the legacy system by log-based change data capture; the data is eventually consistent
+    with the source and lags it by a few seconds.
+tags: [ticketing, operational, data-mesh-demo]
+outputPorts:
+  - id: ticketing.ticket-state.kafka
+    name: ticket-state-kafka
+    description: Log-compacted Kafka topic, keyed by ticket id, one Avro record per ticket with its full state.
+    type: kafka
+    version: 1.0.0
+    contractId: ticketing.ticket-state.kafka
+  - id: ticketing.ticket-state.postgres
+    name: ticket-state-postgres
+    description: Read-only PostgreSQL read model in third normal form.
+    type: postgresql
+    version: 1.0.0
+    contractId: ticketing.ticket-state.postgres
+customProperties:
+  - property: internalTopics
+    value: "ticketing.internal.* are private to the ticketing domain and not part of this product"

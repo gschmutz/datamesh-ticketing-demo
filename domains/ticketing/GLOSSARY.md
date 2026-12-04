@@ -1,0 +1,33 @@
+# Ticketing
+
+The traditional ticketing **Legacy System**, a CRUD application with an HTML UI, a REST API and an MCP server, and the **Data Product** its **Adapter** publishes.
+
+## Language
+
+**Ticket**:
+A tracked request or incident recorded in the ticketing **Legacy System**.
+_Avoid_: Issue, case
+
+**Comment**:
+An append-only note added to a **Ticket** by an author.
+_Avoid_: Note, reply
+
+**Ticket State**:
+The **Data Product** publishing the complete latest state of each **Ticket**, including its **Comments**, as one record per ticket.
+_Avoid_: Ticket events, ticket snapshot, ticket current state
+
+**Command**:
+A request sent to the **Ticketing Domain** to do something, such as create a **Ticket**; unlike an event it can be rejected. It is not a **Data Product**.
+_Avoid_: Request message, job
+
+**Command Topic**:
+The Kafka topic through which a **Command** is delivered to the **Ticketing Domain**; it is owned by the domain, not by the **Legacy System**, and is described by its Avro schema alone, without a **Data Contract**.
+_Avoid_: Input port, inbox, queue
+
+**Front Door**:
+The HTTP endpoint of the **Ticketing Domain** through which callers that cannot write to Kafka submit a **Command**; it assigns the **Request Id** and answers before the command is processed.
+_Avoid_: Gateway, webhook
+
+**Request Id**:
+The identifier the **Front Door** assigns to a submitted **Command** and returns to the caller; it travels as a Kafka header, makes processing idempotent, and lets the caller find the resulting **Ticket**.
+_Avoid_: Command id, correlation id

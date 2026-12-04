@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New ticket')}"></head>
+<body>
+<header th:replace="~{fragments :: topbar}"></header>
+<main class="narrow">
+  <a class="crumb" href="/">&larr; All tickets</a>
+  <h1>New ticket</h1>
+  <form class="card" method="post" action="/tickets">
+    <label>Title<input name="title" required maxlength="200" autofocus></label>
+    <label>Description<textarea name="description" rows="5"></textarea></label>
+    <div class="cols">
+      <label>Priority<select name="priority"><option th:each="p : ${priorities}" th:value="${p}" th:text="${#strings.capitalize(#strings.toLowerCase(p))}" th:selected="${p.name() == 'MEDIUM'}"></option></select></label>
+      <label>Your name<input name="reporter" required maxlength="100"></label>
+    </div>
+    <div class="actions"><button class="btn primary">Create ticket</button><a class="btn" href="/">Cancel</a></div>
+  </form>
+</main>
+</body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Ticket ' + ${ticket.id})}"></head>
+<body>
+<header th:replace="~{fragments :: topbar}"></header>
+<main>
+  <a class="crumb" href="/">&larr; All tickets</a>
+  <div class="card">
+    <div class="head"><span class="num" th:text="'#' + ${ticket.id}"></span><h1 th:text="${ticket.title}"></h1></div>
+    <div class="alert" th:if="${error}" th:text="${error}"></div>
+    <div class="meta">
+      <div><span class="k">Status</span><span th:replace="~{fragments :: status(${ticket.status})}"></span></div>
+      <div><span class="k">Priority</span><span th:replace="~{fragments :: priority(${ticket.priority})}"></span></div>
+      <div><span class="k">Reporter</span><span th:replace="~{fragments :: person(${ticket.reporter})}"></span></div>
+      <div><span class="k">Assignee</span><span th:replace="~{fragments :: person(${ticket.assignee})}"></span></div>
+    </div>
+    <p class="desc" th:text="${ticket.description}"></p>
+  </div>
+  <div class="card">
+    <h2>Actions</h2>
+    <div class="actions">
+      <form th:each="s : ${nextStatuses}" method="post" th:action="@{/tickets/{id}/status(id=${ticket.id})}">
+        <input type="hidden" name="status" th:value="${s}">
+        <button class="btn" th:text="'Move to ' + ${#strings.toLowerCase(#strings.replace(s,'_',' '))}"></button></form>
+      <form class="assign" method="post" th:action="@{/tickets/{id}/assign(id=${ticket.id})}">
+        <input name="assignee" placeholder="Assignee" required><button class="btn">Assign</button></form>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Comments <span class="muted" th:text="'(' + ${#lists.size(ticket.comments)} + ')'"></span></h2>
+    <ul class="timeline">
+      <li th:each="c : ${ticket.comments}"><span class="avatar" th:text="${#strings.substring(c.author,0,1)}"></span>
+        <div><span class="by" th:text="${c.author}"></span><time th:text="${#temporals.format(c.createdAt,'dd MMM yyyy HH:mm')}"></time>
+          <p th:text="${c.text}"></p></div></li>
+      <li th:if="${#lists.isEmpty(ticket.comments)}" class="muted">No comments yet.</li>
+    </ul>
+    <form method="post" th:action="@{/tickets/{id}/comments(id=${ticket.id})}">
+      <div class="cols"><label>Author<input name="author" required></label></div>
+      <label>Comment<textarea name="text" rows="3" required></textarea></label>
+      <button class="btn primary">Add comment</button></form>
+  </div>
+</main>
+</body></html>

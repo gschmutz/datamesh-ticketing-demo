@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Tickets')}"></head>
+<body>
+<header th:replace="~{fragments :: topbar}"></header>
+<main>
+  <h1>Tickets</h1>
+  <div class="chips">
+    <a class="chip" th:classappend="${status == null} ? 'active'" th:href="@{/(reporter=${reporter})}">All <b th:text="${total}"></b></a>
+    <a class="chip" th:each="s : ${statuses}" th:classappend="${s == status} ? 'active'"
+       th:href="@{/(status=${s},reporter=${reporter})}"><span th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(s,'_',' ')))}"></span> <b th:text="${counts[s.name()]}"></b></a>
+  </div>
+  <form method="get" class="toolbar">
+    <input type="hidden" name="status" th:value="${status}" th:if="${status != null}">
+    <input name="reporter" th:value="${reporter}" placeholder="Filter by reporter">
+    <button class="btn">Filter</button>
+    <a class="btn" href="/" th:if="${reporter != null or status != null}">Clear</a>
+  </form>
+  <div class="card" style="padding:.4rem .5rem">
+    <table>
+      <thead><tr><th>#</th><th>Title</th><th>Priority</th><th>Status</th><th class="hide-sm">Reporter</th><th class="hide-sm">Assignee</th><th class="hide-sm">Updated</th></tr></thead>
+      <tbody>
+        <tr th:each="t : ${tickets}">
+          <td class="id" th:text="${t.id}"></td>
+          <td class="title"><a th:href="@{/tickets/{id}(id=${t.id})}" th:text="${t.title}"></a></td>
+          <td><span th:replace="~{fragments :: priority(${t.priority})}"></span></td>
+          <td><span th:replace="~{fragments :: status(${t.status})}"></span></td>
+          <td class="hide-sm"><span th:replace="~{fragments :: person(${t.reporter})}"></span></td>
+          <td class="hide-sm"><span th:replace="~{fragments :: person(${t.assignee})}"></span></td>
+          <td class="hide-sm muted" th:text="${#temporals.format(t.updatedAt,'dd MMM HH:mm')}"></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(tickets)}"><td colspan="7" class="empty">No tickets found.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body></html>

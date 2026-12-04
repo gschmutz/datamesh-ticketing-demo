@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "CreateTicketRejected",
+  "namespace": "io.github.gschmutz.datamesh.ticketing.command",
+  "doc": "A create-ticket command the ticketing system refused. Topic create-ticket-rejected, key = requestId. Callers that find no ticket for their request id can look here. Not a data product: no data contract.",
+  "fields": [
+    {"name": "requestId", "type": "string"},
+    {"name": "reason", "type": "string", "doc": "Message returned by the legacy system"},
+    {"name": "httpStatus", "type": "int", "doc": "Status code the legacy system answered with"},
+    {"name": "rejectedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "command", "type": "io.github.gschmutz.datamesh.ticketing.command.CreateTicketCommand", "doc": "The command that was refused"}
+  ]
+}

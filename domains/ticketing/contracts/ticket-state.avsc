@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "TicketState",
+  "namespace": "io.github.gschmutz.datamesh.ticketing",
+  "doc": "Complete latest state of a ticket, including its comments. Key: ticket id as string.",
+  "fields": [
+    {"name": "id", "type": "long", "doc": "Ticket id in the ticketing system"},
+    {"name": "title", "type": "string"},
+    {"name": "description", "type": ["null", "string"], "default": null},
+    {"name": "priority", "type": {"type": "enum", "name": "TicketPriority", "symbols": ["LOW", "MEDIUM", "HIGH", "CRITICAL"], "default": "MEDIUM"}},
+    {"name": "status", "type": {"type": "enum", "name": "TicketStatus", "symbols": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"], "default": "OPEN"}},
+    {"name": "reporter", "type": "string"},
+    {"name": "assignee", "type": ["null", "string"], "default": null},
+    {"name": "requestId", "type": ["null", "string"], "default": null, "doc": "Idempotency key the ticket was created with; for tickets created through the create-ticket front door, the request id returned to the caller"},
+    {"name": "createdAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "updatedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Latest change to the ticket or its newest comment"},
+    {"name": "comments", "type": {"type": "array", "items": {
+      "type": "record", "name": "TicketComment", "fields": [
+        {"name": "id", "type": "long"},
+        {"name": "author", "type": "string"},
+        {"name": "text", "type": "string"},
+        {"name": "createdAt", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+      ]}}, "default": []}
+  ]
+}
