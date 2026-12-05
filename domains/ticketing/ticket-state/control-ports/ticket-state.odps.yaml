@@ -6,6 +6,8 @@ name: ticket-state
 version: 1.0.0
 status: active
 domain: ticketing
+team:
+  name: ticketing
 type: operational
 description:
   purpose: Complete latest state of every ticket (including its comments) of the legacy ticketing system.

@@ -6,6 +6,8 @@ name: conversation-event
 version: 1.0.0
 status: draft
 domain: chatvoice
+team:
+  name: chatvoice
 type: operational
 description:
   purpose: One immutable fact for every conversation a bot has handled, by voice or chat.

@@ -10,3 +10,6 @@ __pycache__/
 infra/platys/*
 !infra/platys/config.yml
 .claude/
+
+# local secrets (Data Contract Manager API key)
+.dcm-api-key

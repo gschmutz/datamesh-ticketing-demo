@@ -147,7 +147,14 @@ when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `con
 
 ## Data Contract Manager
 
-The platform includes the Data Contract Manager (Entropy Data community edition, enabled with `DATA_CONTRACT_MANAGER_enable` in the Platys `config.yml`, with its own PostgreSQL container). It is a catalogue for the ODPS descriptors and ODCS contracts in `domains/*/contracts`. After creating an account, import them through *Data Contracts* → *Import* (paste the YAML files). Automatic registration of the contracts is not set up.
+The platform includes the Data Contract Manager (Entropy Data community edition, enabled with `DATA_CONTRACT_MANAGER_enable` in the Platys `config.yml`, with its own PostgreSQL container). It is the catalogue for the data products (ODPS) and data contracts (ODCS) in `domains/`.
+
+Register everything with [deploy/register-contracts.py](deploy/register-contracts.py): it creates one owning team per domain, then every `*.odcs.yaml`, then every `*.odps.yaml`, using the `id` inside each file, so running it again updates in place.
+
+1. Sign up at http://localhost:28382, create an organization, and create an **organization-scoped** API key in its settings (a user-scoped key cannot create teams).
+2. `pip install pyyaml`, then `DCM_API_KEY=<key> python3 deploy/register-contracts.py` (or put the key in the git-ignored file `.dcm-api-key`). `--dry-run` lists what would be sent.
+
+Platys already generates the manager's bootstrap settings (organization, owner and API key created on first start), but the newest published Community Edition image (2.1.13) does not read them yet, so the sign-up above is still manual.
 
 ## Generator
 
