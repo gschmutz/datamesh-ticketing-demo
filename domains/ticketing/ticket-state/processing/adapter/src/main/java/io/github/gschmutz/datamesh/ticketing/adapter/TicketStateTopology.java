@@ -62,34 +62,62 @@ public class TicketStateTopology {
 
         StreamsBuilder builder = new StreamsBuilder();
 
+        // The legacy tables are normalized and cryptic (tkt, tkt_cmt, usr, numeric codes). The adapter denormalizes
+        // them into the TicketState contract: names instead of user ids, enum symbols instead of codes.
+
+        // people, by usr_id -> name
+        KTable<Long, String> users = builder
+                .stream(props.userTopic(), Consumed.with(Serdes.String(), Serdes.String()))
+                .filter((k, v) -> v != null)
+                .map((k, v) -> KeyValue.pair(parse(v).get("usr_id").asLong(), parse(v).get("usr_nm").asText()))
+                .toTable(Materialized.with(Serdes.Long(), Serdes.String()));
+
         // ticket table: re-keyed by ticket id (the Debezium key is a JSON envelope)
         KTable<Long, String> tickets = builder
                 .stream(props.ticketTopic(), Consumed.with(Serdes.String(), Serdes.String()))
                 .filter((k, v) -> v != null)
-                .map((k, v) -> KeyValue.pair(parse(v).get("id").asLong(), v))
+                .map((k, v) -> KeyValue.pair(parse(v).get("tkt_id").asLong(), v))
                 .toTable(Materialized.with(Serdes.Long(), Serdes.String()));
 
-        // comments, aggregated per ticket into {commentId -> comment}; append-only, so replays are idempotent
-        KTable<Long, String> comments = builder
+        // foreign-key joins on the user table: reporter (mandatory) and assignee (optional)
+        KTable<Long, String> ticketsWithPeople = tickets
+                .join(users, t -> parse(t).get("rptr_usr_id").asLong(), (t, name) -> with(t, "rptr_nm", name),
+                        Materialized.with(Serdes.Long(), Serdes.String()))
+                .leftJoin(users, t -> {
+                    JsonNode a = parse(t).get("asgn_usr_id");
+                    return a == null || a.isNull() ? null : a.asLong();
+                }, (t, name) -> name == null ? t : with(t, "asgn_nm", name),
+                        Materialized.with(Serdes.Long(), Serdes.String()));
+
+        // comments by comment id, with the author's name, then aggregated per ticket into {commentId -> comment};
+        // append-only, so replays are idempotent
+        KTable<Long, String> commentsWithAuthor = builder
                 .stream(props.commentTopic(), Consumed.with(Serdes.String(), Serdes.String()))
                 .filter((k, v) -> v != null)
-                .map((k, v) -> KeyValue.pair(parse(v).get("ticket_id").asLong(), v))
+                .map((k, v) -> KeyValue.pair(parse(v).get("cmt_id").asLong(), v))
+                .toTable(Materialized.with(Serdes.Long(), Serdes.String()))
+                .join(users, c -> parse(c).get("usr_id").asLong(), (c, name) -> with(c, "author_nm", name),
+                        Materialized.with(Serdes.Long(), Serdes.String()));
+        KTable<Long, String> comments = commentsWithAuthor
+                .toStream()
+                .filter((k, v) -> v != null)
+                .map((k, v) -> KeyValue.pair(parse(v).get("tkt_id").asLong(), v))
                 .groupByKey(Grouped.with(Serdes.Long(), Serdes.String()))
                 .aggregate(() -> "{}", (ticketId, v, agg) -> {
                     ObjectNode map = (ObjectNode) parse(agg);
                     JsonNode c = parse(v);
-                    map.set(c.get("id").asText(), c);
+                    map.set(c.get("cmt_id").asText(), c);
                     return map.toString();
                 }, Materialized.with(Serdes.Long(), Serdes.String()));
 
-        // the key a ticket was created with (legacy.idempotency_key), re-keyed by ticket id
+        // the request key a ticket was created with (legacy tkt_req), re-keyed by ticket id
         KTable<Long, String> requestIds = builder
-                .stream(props.idempotencyKeyTopic(), Consumed.with(Serdes.String(), Serdes.String()))
+                .stream(props.requestTopic(), Consumed.with(Serdes.String(), Serdes.String()))
                 .filter((k, v) -> v != null)
-                .map((k, v) -> KeyValue.pair(parse(v).get("ticket_id").asLong(), parse(v).get("key").asText()))
+                .map((k, v) -> KeyValue.pair(parse(v).get("tkt_id").asLong(), parse(v).get("req_key").asText()))
                 .toTable(Materialized.with(Serdes.Long(), Serdes.String()));
 
-        tickets.leftJoin(comments, this::toRecord)
+        ticketsWithPeople.leftJoin(comments, this::toRecord)
                 .leftJoin(requestIds, (rec, requestId) -> {
                     if (requestId == null) return rec;
                     GenericRecord copy = new GenericData.Record((GenericData.Record) rec, true);
@@ -117,7 +145,8 @@ public class TicketStateTopology {
             }
         });
         streams.start();
-        log.info("Ticket state topology started: {} + {} + {} -> {}", props.ticketTopic(), props.commentTopic(), props.idempotencyKeyTopic(), props.stateTopic());
+        log.info("Ticket state topology started: {} + {} + {} + {} -> {}", props.ticketTopic(), props.commentTopic(),
+                props.requestTopic(), props.userTopic(), props.stateTopic());
     }
 
     @PreDestroy
@@ -125,41 +154,51 @@ public class TicketStateTopology {
         if (streams != null) streams.close();
     }
 
+    /** Legacy status codes: 1 open, 2 in progress, 3 resolved, 4 closed. */
+    private static final String[] STATUS_BY_CODE = {"OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"};
+    /** Legacy priority codes: 1 is the MOST urgent. */
+    private static final String[] PRIORITY_BY_CODE = {"CRITICAL", "HIGH", "MEDIUM", "LOW"};
+
     private GenericRecord toRecord(String ticketJson, String commentsJson) {
         JsonNode t = parse(ticketJson);
-        long createdAt = millis(t.get("created_at"));
-        long updatedAt = millis(t.get("updated_at"));
+        long createdAt = millis(t.get("crt_ts"));
+        long updatedAt = millis(t.get("upd_ts"));
 
         Schema commentSchema = schema.getField("comments").schema().getElementType();
         List<JsonNode> commentNodes = new ArrayList<>();
         if (commentsJson != null) parse(commentsJson).forEach(commentNodes::add);
-        commentNodes.sort(Comparator.comparingLong(c -> c.get("id").asLong()));
+        commentNodes.sort(Comparator.comparingLong(c -> c.get("cmt_id").asLong()));
 
         List<GenericRecord> comments = new ArrayList<>();
         for (JsonNode c : commentNodes) {
             GenericRecord cr = new GenericData.Record(commentSchema);
-            cr.put("id", c.get("id").asLong());
-            cr.put("author", c.get("author").asText());
-            cr.put("text", c.get("text").asText());
-            long ts = millis(c.get("created_at"));
+            cr.put("id", c.get("cmt_id").asLong());
+            cr.put("author", c.get("author_nm").asText());
+            cr.put("text", c.get("cmt_txt").asText());
+            long ts = millis(c.get("crt_ts"));
             cr.put("createdAt", ts);
             updatedAt = Math.max(updatedAt, ts);
             comments.add(cr);
         }
 
         GenericRecord r = new GenericData.Record(schema);
-        r.put("id", t.get("id").asLong());
-        r.put("title", t.get("title").asText());
-        r.put("description", nullable(t, "description"));
-        r.put("priority", enumSymbol("priority", t.get("priority").asText()));
-        r.put("status", enumSymbol("status", t.get("status").asText()));
-        r.put("reporter", t.get("reporter").asText());
-        r.put("assignee", nullable(t, "assignee"));
+        r.put("id", t.get("tkt_id").asLong());
+        r.put("title", t.get("tkt_ttl").asText());
+        r.put("description", nullable(t, "tkt_dsc"));
+        r.put("priority", enumSymbol("priority", PRIORITY_BY_CODE[t.get("prio_cd").asInt() - 1]));
+        r.put("status", enumSymbol("status", STATUS_BY_CODE[t.get("stat_cd").asInt() - 1]));
+        r.put("reporter", t.get("rptr_nm").asText());
+        r.put("assignee", nullable(t, "asgn_nm"));
         r.put("requestId", null);
         r.put("createdAt", createdAt);
         r.put("updatedAt", updatedAt);
         r.put("comments", comments);
         return r;
+    }
+
+    /** Returns the JSON with one more field. */
+    private static String with(String json, String field, String value) {
+        return ((ObjectNode) parse(json)).put(field, value).toString();
     }
 
     private Object enumSymbol(String field, String value) {

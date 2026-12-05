@@ -5,5 +5,7 @@
 -- ===================== Debezium (CDC) =====================
 CREATE ROLE debezium WITH LOGIN REPLICATION PASSWORD 'debezium';
 GRANT USAGE ON SCHEMA legacy TO debezium;
-GRANT SELECT ON legacy.ticket, legacy.comment, legacy.idempotency_key TO debezium;
-CREATE PUBLICATION ticketing_pub FOR TABLE legacy.ticket, legacy.comment, legacy.idempotency_key;
+-- the tables the adapter needs: tickets, comments, the people they refer to, and the request keys.
+-- The code tables (tkt_stat, tkt_prio) are not captured: their codes are fixed and decoded by the adapter.
+GRANT SELECT ON legacy.tkt, legacy.tkt_cmt, legacy.tkt_req, legacy.usr TO debezium;
+CREATE PUBLICATION ticketing_pub FOR TABLE legacy.tkt, legacy.tkt_cmt, legacy.tkt_req, legacy.usr;

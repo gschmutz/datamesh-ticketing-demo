@@ -24,9 +24,9 @@ flowchart LR
     APP["legacy-app<br/>Spring Boot"] --> DB[("PostgreSQL<br/>schema legacy")]
   end
   DB -- "logical decoding" --> DBZ["Debezium<br/>Kafka Connect"]
-  DBZ --> RAW[["ticketing.internal.legacy.ticket / comment<br/>(internal topics)"]]
+  DBZ --> RAW[["ticketing.internal.legacy.tkt / tkt_cmt / tkt_req / usr<br/>(internal topics)"]]
   subgraph adapter["Adapter"]
-    KS["Kafka Streams<br/>join ticket + comment"]
+    KS["Kafka Streams<br/>join tickets, comments and users,<br/>decode the codes"]
     RM["Read model writer"]
   end
   RAW --> KS --> STATE[["ticket-state<br/>compacted, Avro"]]
@@ -35,6 +35,24 @@ flowchart LR
   RMDB -. "output port 2" .-> C2["consumers"]
   GEN["generator.py<br/>simulated workers"] --> API
 ```
+
+### Legacy data model vs. product model
+
+The legacy database is deliberately legacy: third normal form, numeric codes and abbreviated column names (schema
+[10_legacy-schema.sql](legacy-systems/ticketing/db/10_legacy-schema.sql)). The data product hides all of it. The adapter joins
+the tables back together and decodes the codes, so consumers get one self-explanatory record per ticket.
+
+| Legacy (`legacy.*`) | Data product `ticket-state` |
+|---|---|
+| `tkt` (`tkt_id`, `tkt_ttl`, `tkt_dsc`, `crt_ts`, `upd_ts`) | `id`, `title`, `description`, `createdAt`, `updatedAt` |
+| `stat_cd` 1, 2, 3, 4 (`tkt_stat`) | `status` OPEN, IN_PROGRESS, RESOLVED, CLOSED |
+| `prio_cd` 1, 2, 3, 4 (`tkt_prio`), **1 is the most urgent** | `priority` CRITICAL, HIGH, MEDIUM, LOW |
+| `rptr_usr_id`, `asgn_usr_id` → `usr` (`usr_nm`) | `reporter`, `assignee` as names |
+| `tkt_cmt` (`cmt_id`, `usr_id`, `cmt_txt`) → `usr` | `comments[]` embedded in the ticket, authors as names |
+| `tkt_req` (`req_key`, `tkt_id`) | `requestId` on the ticket |
+
+The product model is a different shape on purpose (one denormalized record instead of six joined tables), and the
+read model re-normalizes it into its own, readable third normal form.
 
 The data product is described by [ODPS](domains/ticketing/ticket-state/control-ports/ticket-state.odps.yaml) and one
 ODCS contract per output port ([Kafka](domains/ticketing/ticket-state/output-ports/kafka/ticket-state.kafka.odcs.yaml), [PostgreSQL](domains/ticketing/ticket-state/output-ports/postgres/ticket-state.postgres.odcs.yaml)). The Avro schema

@@ -1,9 +1,10 @@
 adapter:
   kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
   schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
-  ticket-topic: ticketing.internal.legacy.ticket
-  comment-topic: ticketing.internal.legacy.comment
-  idempotency-key-topic: ticketing.internal.legacy.idempotency_key
+  ticket-topic: ticketing.internal.legacy.tkt
+  comment-topic: ticketing.internal.legacy.tkt_cmt
+  request-topic: ticketing.internal.legacy.tkt_req
+  user-topic: ticketing.internal.legacy.usr
   state-topic: ticket-state
 spring:
   datasource:

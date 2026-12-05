@@ -13,7 +13,7 @@
     "slot.name": "ticketing_slot",
     "publication.name": "ticketing_pub",
     "publication.autocreate.mode": "disabled",
-    "table.include.list": "legacy.ticket,legacy.comment,legacy.idempotency_key",
+    "table.include.list": "legacy.tkt,legacy.tkt_cmt,legacy.tkt_req,legacy.usr",
     "snapshot.mode": "initial",
     "decimal.handling.mode": "string",
 

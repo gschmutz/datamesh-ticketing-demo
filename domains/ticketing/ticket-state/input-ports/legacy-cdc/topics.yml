@@ -6,21 +6,28 @@ kind: "KafkaTopicList"
 metadata: {}
 items:
   - metadata:
-      name: 'ticketing.internal.legacy.ticket'
+      name: 'ticketing.internal.legacy.tkt'
     spec:
       partitions: 1
       replicas: 1
       configs:
         cleanup.policy: compact
   - metadata:
-      name: 'ticketing.internal.legacy.comment'
+      name: 'ticketing.internal.legacy.tkt_cmt'
     spec:
       partitions: 1
       replicas: 1
       configs:
         cleanup.policy: compact
   - metadata:
-      name: 'ticketing.internal.legacy.idempotency_key'
+      name: 'ticketing.internal.legacy.tkt_req'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact
+  - metadata:
+      name: 'ticketing.internal.legacy.usr'
     spec:
       partitions: 1
       replicas: 1

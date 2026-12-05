@@ -11,7 +11,7 @@ public class AdapterApplication {
 
     @ConfigurationProperties("adapter")
     public record Props(String kafkaBootstrap, String schemaRegistryUrl, String ticketTopic,
-                        String commentTopic, String idempotencyKeyTopic, String stateTopic) {}
+                        String commentTopic, String requestTopic, String userTopic, String stateTopic) {}
 
     public static void main(String[] args) {
         SpringApplication.run(AdapterApplication.class, args);
