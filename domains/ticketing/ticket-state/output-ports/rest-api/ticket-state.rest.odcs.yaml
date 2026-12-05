@@ -18,7 +18,7 @@ description:
 servers:
   - server: local
     type: api
-    location: http://localhost:8087/api/tickets
+    location: http://localhost:28802/api/tickets
     description: >-
       Read-only REST API over the read model; defined by ticket-state.openapi.yaml in this folder.
 schema:

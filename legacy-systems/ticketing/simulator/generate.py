@@ -120,7 +120,7 @@ def closer(api, speed, stop):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default="http://localhost:8085", help="base URL of the legacy app")
+    ap.add_argument("--url", default="http://localhost:28800", help="base URL of the legacy app")
     ap.add_argument("--front-door", default="http://localhost:28740/create-ticket",
                     help="create-ticket front door, used for voice-bot tickets")
     ap.add_argument("--create-rate", type=float, default=0, help="new tickets per minute (0 = off, default)")

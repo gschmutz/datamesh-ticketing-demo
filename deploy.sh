@@ -94,11 +94,11 @@ done
 cat <<MSG
 
 Ticketing demo is up:
-  Legacy UI        http://localhost:8085
-  Legacy REST API  http://localhost:8085/api/tickets
-  MCP server       http://localhost:8086/mcp   (Streamable HTTP, no authentication)
-  Product REST API http://localhost:8087/api/tickets   (ticket-state, read-only)
-  Product GraphQL  http://localhost:8087/graphql       (GraphiQL UI: http://localhost:8087/graphiql)
+  Legacy UI        http://localhost:28800
+  Legacy REST API  http://localhost:28800/api/tickets
+  MCP server       http://localhost:28801/mcp   (Streamable HTTP, no authentication)
+  Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
+  Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
   Create-ticket front door  POST http://localhost:28740/create-ticket   (-> create-ticket-command, no authentication)
   AKHQ             http://localhost:28107      (user: admin / password: abc123!)

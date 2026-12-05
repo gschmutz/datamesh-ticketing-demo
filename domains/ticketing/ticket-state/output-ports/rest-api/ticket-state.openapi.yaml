@@ -7,7 +7,7 @@ info:
     ticket. The shape is the product's own (one denormalized ticket with its comments), the same as the Kafka record.
     Eventually consistent with the legacy ticketing system. No authentication (demo).
 servers:
-  - url: http://localhost:8087
+  - url: http://localhost:28802
 paths:
   /api/tickets:
     get:

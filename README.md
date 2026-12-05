@@ -76,11 +76,11 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 
 | What | URL |
 |---|---|
-| Ticketing UI (legacy) | http://localhost:8085 |
-| REST API | http://localhost:8085/api/tickets |
-| MCP server (Streamable HTTP) | http://localhost:8086/mcp |
-| Product REST API (`ticket-state`) | http://localhost:8087/api/tickets, OpenAPI at http://localhost:8087/ticket-state.openapi.yaml |
-| Product GraphQL API (`ticket-state`) | http://localhost:8087/graphql, GraphiQL UI at http://localhost:8087/graphiql |
+| Ticketing UI (legacy) | http://localhost:28800 |
+| REST API | http://localhost:28800/api/tickets |
+| MCP server (Streamable HTTP) | http://localhost:28801/mcp |
+| Product REST API (`ticket-state`) | http://localhost:28802/api/tickets, OpenAPI at http://localhost:28802/ticket-state.openapi.yaml |
+| Product GraphQL API (`ticket-state`) | http://localhost:28802/graphql, GraphiQL UI at http://localhost:28802/graphiql |
 | AKHQ (Kafka UI) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Data Contract Manager | http://localhost:28382 (create an account on first visit) |
@@ -93,14 +93,14 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 ## Demo script
 
 1. **The legacy system.** Open the UI, create a ticket as `frank`. Show it knows nothing about Kafka.
-2. **Automatic creation.** `curl -X POST localhost:8085/api/tickets -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'`. Repeat the same call: HTTP 200 and the same ticket, no duplicate.
+2. **Automatic creation.** `curl -X POST localhost:28800/api/tickets -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'`. Repeat the same call: HTTP 200 and the same ticket, no duplicate.
 3. **The data product.** In AKHQ open topic `ticket-state`: one record per ticket, keyed by ticket id. Open *Schema Registry* to see the Avro schema, and `ticketing.internal.*` to show the private raw change records the adapter works from.
 4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.
 5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
 6. **Compaction.** Make several changes to one ticket, wait ~30 s, and re-read the topic from the beginning: only the latest state per ticket remains. (Aggressive compaction settings, see below.)
-7. **More output ports.** The same data again as a REST API (`curl localhost:8087/api/tickets?status=OPEN`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
+7. **More output ports.** The same data again as a REST API (`curl localhost:28802/api/tickets?status=OPEN`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
 8. **Simulated users.** `python3 legacy-systems/ticketing/simulator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
-9. **MCP.** Point an MCP client at `http://localhost:8086/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`. Reads go through the data product's REST API, `createTicket` sends a command through the front door (it answers a `requestId`; find the ticket with `listTickets(requestId=...)` a few seconds later), and only `updateTicket` and `addComment` still call the legacy application, because no command exists for them yet.
+9. **MCP.** Point an MCP client at `http://localhost:28801/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`. Reads go through the data product's REST API, `createTicket` sends a command through the front door (it answers a `requestId`; find the ticket with `listTickets(requestId=...)` a few seconds later), and only `updateTicket` and `addComment` still call the legacy application, because no command exists for them yet.
 
 ## Creating tickets by command
 

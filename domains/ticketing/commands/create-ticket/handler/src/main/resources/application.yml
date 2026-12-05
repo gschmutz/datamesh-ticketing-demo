@@ -1,5 +1,5 @@
 handler:
-  legacy-url: ${LEGACY_URL:http://localhost:8085}
+  legacy-url: ${LEGACY_URL:http://localhost:28800}
   command-topic: create-ticket-command
   rejected-topic: create-ticket-rejected
   retry-initial-ms: 1000

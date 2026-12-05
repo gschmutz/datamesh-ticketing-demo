@@ -10,9 +10,9 @@ services:
       com.platys.name: legacy-app
       com.platys.description: Ticketing legacy system (HTML UI + REST API)
       com.platys.webui.title: Ticketing UI
-      com.platys.webui.url: http://dataplatform:8085
+      com.platys.webui.url: http://dataplatform:28800
     ports:
-      - 8085:8080
+      - 28800:8080
     environment:
       DB_URL: jdbc:postgresql://postgresql:5432/ticketing?currentSchema=legacy
       DB_USER: ticketing
@@ -30,7 +30,7 @@ services:
       com.platys.name: mcp-server
       com.platys.description: Ticketing MCP server (Streamable HTTP at /mcp)
     ports:
-      - 8086:8080
+      - 28801:8080
     environment:
       PRODUCT_API_URL: http://ticket-state-api:8080
       FRONT_DOOR_URL: http://redpanda-connect:28740
@@ -48,9 +48,9 @@ services:
       com.platys.name: ticket-state-api
       com.platys.description: REST and GraphQL output ports of the ticket-state data product
       com.platys.webui.title: GraphiQL (GraphQL)
-      com.platys.webui.url: http://dataplatform:8087/graphiql
+      com.platys.webui.url: http://dataplatform:28802/graphiql
     ports:
-      - 8087:8080
+      - 28802:8080
     environment:
       DB_URL: jdbc:postgresql://postgresql:5432/ticketing?currentSchema=readmodel
       DB_USER: readmodel_reader

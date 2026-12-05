@@ -68,7 +68,7 @@ def create_ticket(front_door, reason, request):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default="http://localhost:28741/aristech", help="webhook of the adapter")
-    ap.add_argument("--ticketing-api", default="http://localhost:8085")
+    ap.add_argument("--ticketing-api", default="http://localhost:28800")
     ap.add_argument("--count", type=int, default=1)
     ap.add_argument("--interval", type=float, default=2.0)
     ap.add_argument("--ticket-share", type=float, default=0.0)

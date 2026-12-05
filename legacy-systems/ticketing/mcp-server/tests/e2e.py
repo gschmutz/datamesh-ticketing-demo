@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.request
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8086/mcp"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28801/mcp"
 session = None
 next_id = 0
 

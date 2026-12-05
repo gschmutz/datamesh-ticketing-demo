@@ -3,7 +3,7 @@
 # creates a ticket via the REST API and asserts that the expected ticket-state record shows up on the
 # Kafka topic and in the PostgreSQL read model.
 set -euo pipefail
-BASE=${BASE:-http://localhost:8085}
+BASE=${BASE:-http://localhost:28800}
 TITLE="e2e-$(date +%s)"
 
 ID=$(curl -fsS -X POST "$BASE/api/tickets" -H 'Content-Type: application/json' \

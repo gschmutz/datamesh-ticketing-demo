@@ -4,7 +4,7 @@
 # the record on the Kafka topic. Also checks that the APIs are read-only.
 set -euo pipefail
 FRONT_DOOR=${FRONT_DOOR:-http://localhost:28740/create-ticket}
-API=${API:-http://localhost:8087}
+API=${API:-http://localhost:28802}
 TITLE="e2e-api-$(date +%s)"
 
 RID=$(curl -fsS -X POST "$FRONT_DOOR" -H 'Content-Type: application/json' \

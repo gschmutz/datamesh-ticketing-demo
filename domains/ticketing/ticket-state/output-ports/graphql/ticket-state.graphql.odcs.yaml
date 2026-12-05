@@ -18,7 +18,7 @@ description:
 servers:
   - server: local
     type: api
-    location: http://localhost:8087/graphql
+    location: http://localhost:28802/graphql
     description: >-
       Read-only GraphQL API over the read model; defined by ticket-state.graphqls in this folder.
 schema:
