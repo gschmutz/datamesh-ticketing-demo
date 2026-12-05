@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "ticket-state-value", "compatibility": "BACKWARD"}
+  ]
+}

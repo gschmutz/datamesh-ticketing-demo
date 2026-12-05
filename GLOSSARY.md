@@ -24,6 +24,18 @@ _Avoid_: Feed, topic, dataset
 The interface through which consumers read a **Data Product**, such as a Kafka topic or a **Read Model**.
 _Avoid_: Endpoint, channel
 
+**Input Port**:
+The interface through which a **Data Product** receives its data from its source, such as change data capture on a **Legacy System** or a webhook.
+_Avoid_: Source connector, ingest
+
+**Processing**:
+The inside of a **Data Product**: the **Adapter** logic that turns what its **Input Ports** receive into what its **Output Ports** deliver.
+_Avoid_: Pipeline, transformation layer
+
+**Control Port**:
+The interface through which a **Data Product** is described and governed, such as its **Data Product Descriptor** and its schema compatibility rules.
+_Avoid_: Management endpoint, admin port
+
 **Read Model**:
 A queryable relational **Output Port** in PostgreSQL, modelled in third normal form and kept up to date from a **Data Product**'s Kafka topic.
 _Avoid_: Replica, reporting database

@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "create-ticket-command-value", "compatibility": "BACKWARD", "register": "create-ticket-command.avsc"}
+  ]
+}

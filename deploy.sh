@@ -3,6 +3,7 @@
 # builds the application images and starts everything.
 set -euo pipefail
 cd "$(dirname "$0")"
+ROOT=${PWD}
 
 export DATAPLATFORM_HOME=${PWD}/infra/platys
 DEBEZIUM_VERSION=3.7.1.Final
@@ -26,27 +27,47 @@ fi
 
 # ---- 2. copy project files into the generated Platys structure ----
 echo ">> Copying project files into ${DATAPLATFORM_HOME}"
-cp scripts/docker/docker-compose.override.yml "${DATAPLATFORM_HOME}/"
-cp scripts/sql/*.sql "${DATAPLATFORM_HOME}/init/postgresql/"
-mkdir -p "${DATAPLATFORM_HOME}/scripts/jikkou" "${DATAPLATFORM_HOME}/artefacts/ticketing" "${DATAPLATFORM_HOME}/artefacts/chatvoice"
-mkdir -p "${DATAPLATFORM_HOME}/artefacts/ticketing/commands"
-cp scripts/jikkou/*.yml "${DATAPLATFORM_HOME}/scripts/jikkou/"
-cp scripts/connect/*.json domains/ticketing/contracts/* "${DATAPLATFORM_HOME}/artefacts/ticketing/"
-cp domains/ticketing/commands/* "${DATAPLATFORM_HOME}/artefacts/ticketing/commands/"
-cp domains/chatvoice/contracts/* "${DATAPLATFORM_HOME}/artefacts/chatvoice/"
+# Everything a data product owns lives in its folder under domains/; the platform glue lives in deploy/.
+# Product files are found by convention, so a new product needs no change here.
+cp deploy/docker-compose.override.yml "${DATAPLATFORM_HOME}/"
+
+# PostgreSQL init scripts run in file-name order (<nn>_*.sql): legacy schema 10, CDC access 20, read model 30
+INIT="${DATAPLATFORM_HOME}/init/postgresql"
+rm -f "${INIT}/10_ticketing.sql"   # single file used before the scripts moved into the products
+find domains -name '*.sql' -exec cp {} "${INIT}/" \;
+
+# Jikkou topic definitions (topics.yml of input ports, output ports and commands); Jikkou applies the folder recursively.
+# The flat files of the old layout are removed, they would define the same topics twice.
+JIKKOU="${DATAPLATFORM_HOME}/scripts/jikkou"
+rm -f "${JIKKOU}"/*.yml
+rm -rf "${JIKKOU}/domains"
+rsync -am --include='*/' --include='topics.yml' --exclude='*' domains "${JIKKOU}/"
+
+# contracts and descriptors, for reference inside the stack: artefacts/<domain>/<product>/...
+for d in domains/*/; do
+  rsync -am --delete --exclude=target --exclude=processing --exclude=legacy-system --exclude=handler --exclude=tests \
+    --exclude=__pycache__ "${d}" "${DATAPLATFORM_HOME}/artefacts/$(basename "${d}")/"
+done
+
+# Redpanda Connect: shared config from deploy/, one stream per *.stream.yaml (input ports, front door)
 RPC="${DATAPLATFORM_HOME}/custom-conf/redpanda-connect"
 mkdir -p "${RPC}/streams"
-cp domains/chatvoice/adapter/redpanda-connect/streams/*.yaml domains/ticketing/front-door/streams/*.yaml "${RPC}/streams/"
-cp domains/chatvoice/adapter/redpanda-connect/connect.yaml domains/chatvoice/adapter/redpanda-connect/resources.yaml "${RPC}/"
+rm -f "${RPC}/streams"/*.yaml
+for f in $(find domains -name '*.stream.yaml'); do cp "$f" "${RPC}/streams/$(basename "$f" .stream.yaml).yaml"; done
+cp deploy/redpanda-connect/connect.yaml deploy/redpanda-connect/resources.yaml "${RPC}/"
 
 # ---- 3. build applications and images ----
 echo ">> Building applications"
 mvn -q -DskipTests package
-for m in legacy-app adapter command-handler mcp-server; do
-  docker build -q -t "ticketing/${m}:latest" "domains/ticketing/${m}" > /dev/null
+for entry in domains/ticketing/legacy-system/app:legacy-app \
+             domains/ticketing/legacy-system/mcp-server:mcp-server \
+             domains/ticketing/ticket-state/processing/adapter:adapter \
+             domains/ticketing/commands/create-ticket/handler:command-handler; do
+  docker build -q -t "ticketing/${entry#*:}:latest" "${entry%%:*}" > /dev/null
 done
-# chatvoice adapter: build context is the domain folder so the Avro schema from contracts/ is included
-docker build -q -t ticketing/chatvoice-adapter:latest -f domains/chatvoice/adapter/Dockerfile domains/chatvoice > /dev/null
+# chatvoice adapter: build context is the product folder so the Avro schema of the output port is included
+docker build -q -t ticketing/chatvoice-adapter:latest \
+  -f domains/chatvoice/conversation-event/processing/adapter/Dockerfile domains/chatvoice/conversation-event > /dev/null
 
 # ---- 4. start infrastructure, then everything ----
 cd "${DATAPLATFORM_HOME}"
@@ -56,29 +77,18 @@ docker compose up -d
 echo ">> Waiting for Kafka Connect and Schema Registry"
 until curl -fsS "${CONNECT_URL}/connectors" > /dev/null 2>&1; do sleep 3; done
 until curl -fsS "${SR_URL}/subjects" > /dev/null 2>&1; do sleep 3; done
+cd "${ROOT}"
 
-# ---- 5. Schema Registry compatibility and Debezium connector ----
-curl -fsS -X PUT -H 'Content-Type: application/vnd.schemaregistry.v1+json' \
-  --data '{"compatibility":"BACKWARD"}' "${SR_URL}/config/ticket-state-value" > /dev/null
+# ---- 5. Schema Registry settings declared by the products, and the Debezium connectors of the input ports ----
+echo ">> Applying Schema Registry settings"
+python3 deploy/register-schemas.py "${SR_URL}" domains
 
-# the front door Avro-encodes commands against this subject, so it must exist before the first request
-echo ">> Registering the command schema"
-python3 - "${SR_URL}" "${DATAPLATFORM_HOME}/artefacts/ticketing/commands/create-ticket-command.avsc" <<'PY'
-import json, sys, urllib.request
-sr, path = sys.argv[1], sys.argv[2]
-req = urllib.request.Request(f"{sr}/subjects/create-ticket-command-value/versions", method="POST",
-    data=json.dumps({"schema": json.dumps(json.load(open(path)))}).encode(),
-    headers={"Content-Type": "application/vnd.schemaregistry.v1+json"})
-urllib.request.urlopen(req).read()
-PY
-curl -fsS -X PUT -H 'Content-Type: application/vnd.schemaregistry.v1+json' \
-  --data '{"compatibility":"BACKWARD"}' "${SR_URL}/config/create-ticket-command-value" > /dev/null
-
-echo ">> Registering the Debezium connector"
-CONNECTOR_JSON="${DATAPLATFORM_HOME}/artefacts/ticketing/ticketing-debezium.json"
-NAME=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['name'])" "${CONNECTOR_JSON}")
-CONFIG=$(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))['config']))" "${CONNECTOR_JSON}")
-curl -fsS -X PUT -H 'Content-Type: application/json' --data "${CONFIG}" "${CONNECT_URL}/connectors/${NAME}/config" > /dev/null
+for CONNECTOR_JSON in $(find domains -path '*/input-ports/*/connector.json'); do
+  NAME=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['name'])" "${CONNECTOR_JSON}")
+  echo ">> Registering the Debezium connector ${NAME}"
+  CONFIG=$(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))['config']))" "${CONNECTOR_JSON}")
+  curl -fsS -X PUT -H 'Content-Type: application/json' --data "${CONFIG}" "${CONNECT_URL}/connectors/${NAME}/config" > /dev/null
+done
 
 cat <<MSG
 

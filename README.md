@@ -36,9 +36,9 @@ flowchart LR
   GEN["generator.py<br/>simulated workers"] --> API
 ```
 
-The data product is described by [ODPS](domains/ticketing/contracts/ticket-state.odps.yaml) and one
-[ODCS contract per output port](domains/ticketing/contracts) (Kafka, PostgreSQL). The Avro schema
-[ticket-state.avsc](domains/ticketing/contracts/ticket-state.avsc) is the source of truth for the registered schema.
+The data product is described by [ODPS](domains/ticketing/ticket-state/control-ports/ticket-state.odps.yaml) and one
+ODCS contract per output port ([Kafka](domains/ticketing/ticket-state/output-ports/kafka/ticket-state.kafka.odcs.yaml), [PostgreSQL](domains/ticketing/ticket-state/output-ports/postgres/ticket-state.postgres.odcs.yaml)). The Avro schema
+[ticket-state.avsc](domains/ticketing/ticket-state/output-ports/kafka/ticket-state.avsc) is the source of truth for the registered schema.
 
 ## Run it
 
@@ -70,11 +70,11 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 1. **The legacy system.** Open the UI, create a ticket as `frank`. Show it knows nothing about Kafka.
 2. **Automatic creation.** `curl -X POST localhost:8085/api/tickets -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'`. Repeat the same call: HTTP 200 and the same ticket, no duplicate.
 3. **The data product.** In AKHQ open topic `ticket-state`: one record per ticket, keyed by ticket id. Open *Schema Registry* to see the Avro schema, and `ticketing.internal.*` to show the private raw change records the adapter works from.
-4. **Contracts.** Show `domains/ticketing/contracts`: the ODPS descriptor and its two ODCS contracts.
-5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`./scripts/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
+4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.
+5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
 6. **Compaction.** Make several changes to one ticket, wait ~30 s, and re-read the topic from the beginning: only the latest state per ticket remains. (Aggressive compaction settings, see below.)
 7. **Second output port.** `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
-8. **Simulated users.** `python3 scripts/generator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
+8. **Simulated users.** `python3 domains/ticketing/legacy-system/simulators/generator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
 9. **MCP.** Point an MCP client at `http://localhost:8086/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`, all calling the same REST API.
 
 ## Creating tickets by command
@@ -92,9 +92,9 @@ flowchart LR
 
 * `curl -X POST localhost:28740/create-ticket -H 'Content-Type: application/json' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'` answers `202 {"requestId":"..."}`; invalid input answers `400 {"error":"..."}` and never reaches Kafka.
 * The ticket appears a moment later. Find it by request id: `select * from readmodel.ticket where request_id = '<requestId>'`, or watch `ticket-state` for the `requestId` field.
-* The topics belong to the ticketing domain, not to the legacy system, and are **not data products**: no data contract, the Avro schemas in [domains/ticketing/commands](domains/ticketing/commands) are the contract ([ADR 0007](docs/adr/0007-create-ticket-by-command-topic.md)).
+* The topics belong to the ticketing domain, not to the legacy system, and are **not data products**: no data contract, the Avro schemas in [domains/ticketing/commands/create-ticket/schemas](domains/ticketing/commands/create-ticket/schemas) are the contract ([ADR 0007](docs/adr/0007-create-ticket-by-command-topic.md)).
 * A command the legacy system refuses is published on `create-ticket-rejected`; an unreachable legacy system is retried with backoff. A retry by the caller creates a second ticket (a new request id).
-* The UI, the MCP server and manual entry keep using the synchronous REST API. The generator creates `voicebot` tickets through the front door; `python3 scripts/fake-bot/send.py --new-ticket-share 0.5` makes the fake bot ask for a ticket first and reference it in the conversation.
+* The UI, the MCP server and manual entry keep using the synchronous REST API. The generator creates `voicebot` tickets through the front door; `python3 domains/chatvoice/legacy-system/simulators/fake-bot/send.py --new-ticket-share 0.5` makes the fake bot ask for a ticket first and reference it in the conversation.
 
 ## Chat & voice domain: `conversation-event`
 
@@ -109,16 +109,16 @@ flowchart LR
 
 The bot is treated like the ticketing system: a legacy-style system that is never changed. Redpanda Connect only
 receives its webhook and keeps the **raw payload** on an internal topic (replayable). The Python adapter
-(`domains/chatvoice/adapter`, taken over from the `datamesh-demo` project) maps the German field names to the English
-contract ([mapping table](domains/chatvoice/adapter/mapping.py)), adds `receivedAt` and a generated `conversationId`
+(`domains/chatvoice/conversation-event/processing/adapter`, taken over from the `datamesh-demo` project) maps the German field names to the English
+contract ([mapping table](domains/chatvoice/conversation-event/processing/adapter/mapping.py)), adds `receivedAt` and a generated `conversationId`
 when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `conversation-event`.
 
 * The data product is an **immutable event stream** (7 days retention), unlike the compacted `ticket-state` ([ADR 0005](docs/adr/0005-conversation-events-are-an-event-stream.md)). Contracts: [ODPS](domains/chatvoice/contracts/conversation-event.odps.yaml), [ODCS](domains/chatvoice/contracts/conversation-event.kafka.odcs.yaml), [Avro](domains/chatvoice/contracts/conversation-event.avsc).
 * `customerNumber` and `postalCode` are **personal data** and classified as PII in the contract. **No masking is applied yet**; that is the next step.
 * `receivedAt` is when the adapter received the message, not the time of the conversation (the bot sends none). A retried bot message with a placeholder id becomes a second event.
-* **Fake bot** for the demo: `python3 scripts/fake-bot/send.py --count 10 --ticket-share 0.3` posts bot-style payloads to the webhook; some reference real tickets through `ticketId`.
-* **Connecting the real bot:** point its webhook at `http://<host>:28741/aristech`. If its payload differs from the sample (`domains/chatvoice/adapter/samples`), only `mapping.py` and its tests change.
-* Offline test of the mapping: `cd domains/chatvoice/adapter && python3 -m unittest discover -s tests`. End-to-end against the running stack: `./scripts/e2e-chatvoice.sh`.
+* **Fake bot** for the demo: `python3 domains/chatvoice/legacy-system/simulators/fake-bot/send.py --count 10 --ticket-share 0.3` posts bot-style payloads to the webhook; some reference real tickets through `ticketId`.
+* **Connecting the real bot:** point its webhook at `http://<host>:28741/aristech`. If its payload differs from the sample (`domains/chatvoice/conversation-event/input-ports/bot-webhook/samples`), only `mapping.py` and its tests change.
+* Offline test of the mapping: `cd domains/chatvoice/conversation-event/processing/adapter && python3 -m unittest discover -s tests`. End-to-end against the running stack: `domains/chatvoice/conversation-event/tests/e2e.sh`.
 
 ## Data Contract Manager
 
@@ -127,7 +127,7 @@ The platform includes the Data Contract Manager (Entropy Data community edition,
 ## Generator
 
 ```
-python3 scripts/generator/generate.py [--url URL] [--create-rate PER_MIN] [--workers N] [--speed X]
+python3 domains/ticketing/legacy-system/simulators/generator/generate.py [--url URL] [--create-rate PER_MIN] [--workers N] [--speed X]
 ```
 
 Ticket creation is **off** by default (`--create-rate 0`); workers are on, so tickets entered by hand (or by a
@@ -137,22 +137,35 @@ voice-bot) are worked on too. `--speed` multiplies all worker delays away.
 
 * **Kafka port:** at-least-once, ordered per ticket (key = ticket id), duplicates possible but harmless because each record is a full state. Schema compatibility: `BACKWARD`.
 * **PostgreSQL port:** read-only, eventually consistent with the legacy system (no lag promised).
-* **Demo-only:** the topic uses aggressive compaction (`segment.ms=10000`, `min.cleanable.dirty.ratio=0.01`, ...) so compaction is visible within seconds ([scripts/jikkou](scripts/jikkou)). Never use these settings in production.
+* **Demo-only:** the topic uses aggressive compaction (`segment.ms=10000`, `min.cleanable.dirty.ratio=0.01`, ...) so compaction is visible within seconds ([topics.yml](domains/ticketing/ticket-state/output-ports/kafka/topics.yml)). Never use these settings in production.
 
 ## Repository layout
 
+Everything a data product needs lives in its own folder, split by the role of the part. The legacy system is not part
+of any product; it belongs to its domain.
+
 ```
-infra/platys/            Platys config.yml + generated stack (Kafka, Schema Registry, Connect, AKHQ, PostgreSQL, Jikkou, Data Contract Manager)
-deploy.sh                copies project files into infra/platys, builds, starts, registers the connector
-scripts/docker/          docker-compose.override.yml: all application containers
-scripts/sql/             DDL of the legacy schema, CDC role and the read model
-scripts/connect/         Debezium connector configuration
-scripts/jikkou/          topic definitions (compacted ticket-state topic)
-scripts/generator/       traffic generator
-domains/ticketing/       legacy-app, adapter, command-handler, front-door, mcp-server, contracts, commands
-domains/chatvoice/       adapter (Redpanda Connect stream + Python mapper), contracts
-docs/adr/                architecture decision records
+domains/<domain>/
+  legacy-system/              the traditional system (app, MCP server, its DB schema) and demo simulators; not part of a product
+  <data-product>/
+    input-ports/<port>/       how the product receives its data: CDC connector and DB access, webhook stream, internal topics
+    processing/               the inside of the product: the adapter (Maven module or Python app)
+    output-ports/<port>/      what consumers get: Avro schema, ODCS contract, topic definition, read-model DDL
+    control-ports/            ODPS descriptor and governance settings (Schema Registry compatibility)
+    tests/                    end-to-end checks and demo viewers
+  commands/<command>/         command interface of a domain (front door, handler, schemas, topics); not a data product
+
+domains/ticketing/            legacy-system, ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket
+domains/chatvoice/            legacy-system (fake bot only), conversation-event (webhook -> adapter -> Kafka)
+deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
+deploy/                       platform glue: docker-compose.override.yml, shared Redpanda Connect config, schema registration
+infra/platys/                 Platys config.yml (the generated stack is not versioned)
+docs/adr/                     architecture decision records
 ```
+
+`deploy.sh` finds product files by name, so a new product needs no change to it: `*.sql` (numbered, run in order: legacy
+schema 10, CDC access 20, read model 30), `topics.yml` (Jikkou), `connector.json` (Debezium), `*.stream.yaml`
+(Redpanda Connect) and `schema-registry.json` (compatibility rules).
 
 The Platys stack follows `develop` because the Redpanda Connect service only exists there ([ADR 0006](docs/adr/0006-platys-develop-stack-for-redpanda-connect.md)).
 
@@ -163,5 +176,5 @@ them in (those copies are git-ignored).
 ## Tests
 
 * `mvn test` runs the legacy API integration tests against a real PostgreSQL (Testcontainers, needs Docker): idempotency, lifecycle rules, comments.
-* `./scripts/e2e-command.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
-* `./scripts/e2e-test.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.
+* `domains/ticketing/commands/create-ticket/tests/e2e.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
+* `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.

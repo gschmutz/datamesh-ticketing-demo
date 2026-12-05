@@ -1,0 +1,13 @@
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  # INTERNAL: the bot's Raw Payload exactly as received. Not a data product, no contract.
+  - metadata:
+      name: 'chatvoice.internal.bot.raw'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: delete
+        retention.ms: 604800000   # 7 days
