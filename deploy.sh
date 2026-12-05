@@ -34,7 +34,7 @@ cp deploy/docker-compose.override.yml "${DATAPLATFORM_HOME}/"
 # PostgreSQL init scripts run in file-name order (<nn>_*.sql): legacy schema 10, CDC access 20, read model 30
 INIT="${DATAPLATFORM_HOME}/init/postgresql"
 rm -f "${INIT}/10_ticketing.sql"   # single file used before the scripts moved into the products
-find domains -name '*.sql' -exec cp {} "${INIT}/" \;
+find legacy-systems domains -name '*.sql' -exec cp {} "${INIT}/" \;
 
 # Jikkou topic definitions (topics.yml of input ports, output ports and commands); Jikkou applies the folder recursively.
 # The flat files of the old layout are removed, they would define the same topics twice.
@@ -45,7 +45,7 @@ rsync -am --include='*/' --include='topics.yml' --exclude='*' domains "${JIKKOU}
 
 # contracts and descriptors, for reference inside the stack: artefacts/<domain>/<product>/...
 for d in domains/*/; do
-  rsync -am --delete --exclude=target --exclude=processing --exclude=legacy-system --exclude=handler --exclude=tests \
+  rsync -am --delete --exclude=target --exclude=processing --exclude=handler --exclude=tests \
     --exclude=__pycache__ "${d}" "${DATAPLATFORM_HOME}/artefacts/$(basename "${d}")/"
 done
 
@@ -59,8 +59,8 @@ cp deploy/redpanda-connect/connect.yaml deploy/redpanda-connect/resources.yaml "
 # ---- 3. build applications and images ----
 echo ">> Building applications"
 mvn -q -DskipTests package
-for entry in domains/ticketing/legacy-system/app:legacy-app \
-             domains/ticketing/legacy-system/mcp-server:mcp-server \
+for entry in legacy-systems/ticketing/app:legacy-app \
+             legacy-systems/ticketing/mcp-server:mcp-server \
              domains/ticketing/ticket-state/processing/adapter:adapter \
              domains/ticketing/commands/create-ticket/handler:command-handler; do
   docker build -q -t "ticketing/${entry#*:}:latest" "${entry%%:*}" > /dev/null

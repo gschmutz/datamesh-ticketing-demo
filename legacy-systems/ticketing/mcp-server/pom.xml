@@ -6,7 +6,7 @@
     <groupId>io.github.gschmutz.datamesh</groupId>
     <artifactId>ticketing-demo</artifactId>
     <version>1.0.0-SNAPSHOT</version>
-    <relativePath>../../../../pom.xml</relativePath>
+    <relativePath>../../../pom.xml</relativePath>
   </parent>
   <artifactId>mcp-server</artifactId>
   <name>Ticketing MCP Server</name>

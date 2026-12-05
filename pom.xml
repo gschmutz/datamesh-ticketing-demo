@@ -15,8 +15,8 @@
   <name>Data Mesh Ticketing Demo</name>
 
   <modules>
-    <module>domains/ticketing/legacy-system/app</module>
-    <module>domains/ticketing/legacy-system/mcp-server</module>
+    <module>legacy-systems/ticketing/app</module>
+    <module>legacy-systems/ticketing/mcp-server</module>
     <module>domains/ticketing/ticket-state/processing/adapter</module>
     <module>domains/ticketing/commands/create-ticket/handler</module>
   </modules>

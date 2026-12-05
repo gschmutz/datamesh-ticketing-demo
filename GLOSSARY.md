@@ -5,11 +5,11 @@ The shared vocabulary of the data mesh showcase: how domains wrap traditional sy
 ## Language
 
 **Domain**:
-A business area, such as ticketing or chat and voice, that owns its **Legacy System**, **Adapter** and **Data Products**.
+A business area, such as ticketing or chat and voice, that owns its **Data Products** and the **Adapters** that publish them; it draws on one or more **Legacy Systems**, which do not belong to any domain.
 _Avoid_: Module, service
 
 **Legacy System**:
-A traditional system that publishes no events and has no knowledge of the event platform; it may be an application we built or an external product.
+A traditional system that publishes no events and has no knowledge of the event platform; it may be an application we built or an external product, and it exists independently of any **Domain**: one domain may draw on several legacy systems and one legacy system may feed several domains.
 _Avoid_: Source system, monolith
 
 **Adapter**:
@@ -41,7 +41,7 @@ A queryable relational **Output Port** in PostgreSQL, modelled in third normal f
 _Avoid_: Replica, reporting database
 
 **Internal Topic**:
-A Kafka topic private to a **Domain**, such as the raw output of its **Legacy System**; it has no **Data Contract** and outside consumers must not read it.
+A Kafka topic private to a **Domain**, such as the raw output of a **Legacy System**; it has no **Data Contract** and outside consumers must not read it.
 _Avoid_: Raw topic, staging topic
 
 **Data Product Descriptor**:
