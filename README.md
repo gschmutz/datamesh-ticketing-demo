@@ -154,6 +154,8 @@ Register everything with [deploy/register-contracts.py](deploy/register-contract
 1. Sign up at http://localhost:28382, create an organization, and create an **organization-scoped** API key in its settings (a user-scoped key cannot create teams).
 2. `pip install pyyaml`, then `DCM_API_KEY=<key> python3 deploy/register-contracts.py` (or put the key in the git-ignored file `.dcm-api-key`). `--dry-run` lists what would be sent.
 
+**Linked to Git.** With `--link-git` the script also connects every contract and product to its YAML file in this repository (branch `main`), so the manager shows the sync status and can pull and push. The manager reads GitHub with an organization credential that the script creates from `DCM_GIT_TOKEN` (a fine-grained token for this repository, *Contents: read*; add *write* to push from the manager). Only files identical to `origin/main` are linked, so push before you run it. The repository is the source of truth: after linking, pull each item once (`POST /api/datacontracts/{id}/gitconnection/pull`, same for `dataproducts`) to set the sync baseline. Contracts name their owning team in `team.name`, because a pull from Git reads the owner from the file.
+
 Platys already generates the manager's bootstrap settings (organization, owner and API key created on first start), but the newest published Community Edition image (2.1.13) does not read them yet, so the sign-up above is still manual.
 
 ## Generator

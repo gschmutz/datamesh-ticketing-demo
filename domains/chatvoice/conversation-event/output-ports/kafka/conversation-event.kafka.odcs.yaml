@@ -6,6 +6,8 @@ name: conversation-event (Kafka)
 version: 1.0.0
 status: draft
 domain: chatvoice
+team:
+  name: chatvoice
 dataProduct: conversation-event
 description:
   purpose: Immutable record of every handled conversation.

@@ -6,6 +6,8 @@ name: ticket-state (GraphQL API)
 version: 1.0.0
 status: active
 domain: ticketing
+team:
+  name: ticketing
 dataProduct: ticket-state
 description:
   purpose: Latest state of each ticket, including comments, for applications and tools that want to query it.

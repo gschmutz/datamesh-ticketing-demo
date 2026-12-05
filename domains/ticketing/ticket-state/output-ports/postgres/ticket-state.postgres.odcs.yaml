@@ -6,6 +6,8 @@ name: ticket-state (PostgreSQL read model)
 version: 1.0.0
 status: active
 domain: ticketing
+team:
+  name: ticketing
 dataProduct: ticket-state
 description:
   purpose: Relational, read-only access to the latest state of each ticket.
