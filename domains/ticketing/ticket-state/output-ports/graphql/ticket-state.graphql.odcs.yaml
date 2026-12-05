@@ -1,0 +1,55 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the graphql output port
+apiVersion: v3.2.0
+kind: DataContract
+id: ticketing.ticket-state.graphql
+name: ticket-state (GraphQL API)
+version: 1.0.0
+status: active
+domain: ticketing
+dataProduct: ticket-state
+description:
+  purpose: Latest state of each ticket, including comments, for applications and tools that want to query it.
+  usage: POST /graphql with the queries ticket(id) and tickets(filter, limit, offset); GraphiQL is served at /graphiql.
+  limitations: >-
+    Read-only and eventually consistent with the legacy ticketing system (the data is served from the read model, which
+    lags the source by a few seconds). Results are paged, at most 200 tickets per request. No authentication (demo).
+servers:
+  - server: local
+    type: api
+    location: http://localhost:8087/graphql
+    description: >-
+      Read-only GraphQL API over the read model; defined by ticket-state.graphqls in this folder.
+schema:
+  - name: Ticket
+    logicalType: object
+    physicalType: json
+    description: One denormalized ticket with its comments, the same shape as the Kafka record.
+    properties:
+      - {name: id, logicalType: integer, physicalType: int64, required: true, primaryKey: true, description: Ticket id in the ticketing system}
+      - {name: title, logicalType: string, physicalType: string, required: true}
+      - {name: description, logicalType: string, physicalType: string, required: false}
+      - {name: priority, logicalType: string, physicalType: enum, required: true, description: "LOW, MEDIUM, HIGH, CRITICAL"}
+      - {name: status, logicalType: string, physicalType: enum, required: true, description: "OPEN, IN_PROGRESS, RESOLVED, CLOSED"}
+      - {name: reporter, logicalType: string, physicalType: string, required: true}
+      - {name: assignee, logicalType: string, physicalType: string, required: false}
+      - {name: requestId, logicalType: string, physicalType: string, required: false, description: "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller."}
+      - {name: createdAt, logicalType: timestamp, physicalType: string, required: true, description: "ISO-8601, UTC"}
+      - {name: updatedAt, logicalType: timestamp, physicalType: string, required: true, description: "Latest change to the ticket or its newest comment (ISO-8601, UTC)"}
+      - name: comments
+        logicalType: array
+        physicalType: array
+        required: true
+        description: Append-only comments of the ticket, ordered by id.
+        items:
+          logicalType: object
+          properties:
+            - {name: id, logicalType: integer, physicalType: int64, required: true}
+            - {name: author, logicalType: string, physicalType: string, required: true}
+            - {name: text, logicalType: string, physicalType: string, required: true}
+            - {name: createdAt, logicalType: timestamp, physicalType: string, required: true}
+slaProperties:
+  - {property: generalAvailability, value: "2026-12-05"}
+customProperties:
+  - {property: access, value: read-only}
+  - {property: consistency, value: eventual}
+  - {property: source, value: ticket-state.graphqls}

@@ -32,9 +32,32 @@ services:
     ports:
       - 8086:8080
     environment:
+      PRODUCT_API_URL: http://ticket-state-api:8080
+      FRONT_DOOR_URL: http://redpanda-connect:28740
       LEGACY_URL: http://legacy-app:8080
     depends_on:
       - legacy-app
+      - ticket-state-api
+    restart: unless-stopped
+
+  ticket-state-api:
+    image: ticketing/ticket-state-api:latest
+    container_name: ticket-state-api
+    hostname: ticket-state-api
+    labels:
+      com.platys.name: ticket-state-api
+      com.platys.description: REST and GraphQL output ports of the ticket-state data product
+      com.platys.webui.title: GraphiQL (GraphQL)
+      com.platys.webui.url: http://dataplatform:8087/graphiql
+    ports:
+      - 8087:8080
+    environment:
+      DB_URL: jdbc:postgresql://postgresql:5432/ticketing?currentSchema=readmodel
+      DB_USER: readmodel_reader
+      DB_PASSWORD: readmodel_reader
+    depends_on:
+      postgresql:
+        condition: service_healthy
     restart: unless-stopped
 
   ticketing-adapter:

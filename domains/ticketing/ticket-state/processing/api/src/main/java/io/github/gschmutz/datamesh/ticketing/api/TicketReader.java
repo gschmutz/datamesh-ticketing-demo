@@ -1,0 +1,92 @@
+package io.github.gschmutz.datamesh.ticketing.api;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Reads tickets from the normalized PostgreSQL read model and assembles them into the product's denormalized shape.
+ * Read-only: the database role used has no write privileges.
+ */
+@Component
+public class TicketReader {
+
+    public static final Set<String> STATUSES = Set.of("OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED");
+    public static final int MAX_LIMIT = 200;
+
+    public record Filter(String status, String reporter, String assignee, String requestId) {
+        public static final Filter NONE = new Filter(null, null, null, null);
+    }
+
+    private static final String SELECT = """
+            SELECT t.id, t.title, t.description, t.priority_code, t.status_code, r.name AS reporter, a.name AS assignee,
+                   t.request_id, t.created_at, t.updated_at
+            FROM ticket t JOIN person r ON r.id = t.reporter_id LEFT JOIN person a ON a.id = t.assignee_id""";
+
+    private final JdbcClient jdbc;
+
+    public TicketReader(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Optional<Ticket> find(long id) {
+        return withComments(jdbc.sql(SELECT + " WHERE t.id = :id").param("id", id).query(TicketReader::row).list())
+                .stream().findFirst();
+    }
+
+    /** Newest first. limit is clamped to 1..MAX_LIMIT, offset to >= 0. */
+    public List<Ticket> list(Filter f, Integer limit, Integer offset) {
+        int lim = limit == null ? 50 : Math.max(1, Math.min(limit, MAX_LIMIT));
+        int off = offset == null ? 0 : Math.max(0, offset);
+        var rows = jdbc.sql(SELECT + "\n" + """
+                WHERE (CAST(:status AS VARCHAR) IS NULL OR t.status_code = :status)
+                  AND (CAST(:reporter AS VARCHAR) IS NULL OR r.name = :reporter)
+                  AND (CAST(:assignee AS VARCHAR) IS NULL OR a.name = :assignee)
+                  AND (CAST(:requestId AS VARCHAR) IS NULL OR t.request_id = :requestId)
+                ORDER BY t.id DESC LIMIT :limit OFFSET :offset""")
+                .param("status", f.status()).param("reporter", f.reporter()).param("assignee", f.assignee())
+                .param("requestId", f.requestId()).param("limit", lim).param("offset", off)
+                .query(TicketReader::row).list();
+        return withComments(rows);
+    }
+
+    private List<Ticket> withComments(List<Ticket> tickets) {
+        if (tickets.isEmpty()) return tickets;
+        Long[] ids = tickets.stream().map(Ticket::id).toArray(Long[]::new);
+        Map<Long, List<Ticket.Comment>> byTicket = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT c.ticket_id, c.id, p.name, c.text, c.created_at
+                FROM comment c JOIN person p ON p.id = c.author_id
+                WHERE c.ticket_id = ANY(CAST(:ids AS BIGINT[])) ORDER BY c.id""")
+                .param("ids", ids)
+                .query((rs, i) -> {
+                    byTicket.computeIfAbsent(rs.getLong("ticket_id"), k -> new ArrayList<>())
+                            .add(new Ticket.Comment(rs.getLong("id"), rs.getString("name"), rs.getString("text"), utc(rs, "created_at")));
+                    return null;
+                }).list();
+        return tickets.stream().map(t -> new Ticket(t.id(), t.title(), t.description(), t.priority(), t.status(),
+                t.reporter(), t.assignee(), t.requestId(), t.createdAt(), t.updatedAt(),
+                byTicket.getOrDefault(t.id(), List.of()))).toList();
+    }
+
+    private static Ticket row(ResultSet rs, int i) throws SQLException {
+        return new Ticket(rs.getLong("id"), rs.getString("title"), rs.getString("description"),
+                rs.getString("priority_code"), rs.getString("status_code"), rs.getString("reporter"),
+                rs.getString("assignee"), rs.getString("request_id"), utc(rs, "created_at"), utc(rs, "updated_at"),
+                List.of());
+    }
+
+    private static OffsetDateTime utc(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column, OffsetDateTime.class).withOffsetSameInstant(ZoneOffset.UTC);
+    }
+}

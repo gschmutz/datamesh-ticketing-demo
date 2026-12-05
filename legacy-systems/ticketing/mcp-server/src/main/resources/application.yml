@@ -10,5 +10,9 @@ spring:
         protocol: STREAMABLE
         streamable-http:
           mcp-endpoint: /mcp
+product:
+  url: ${PRODUCT_API_URL:http://localhost:8087}
+front-door:
+  url: ${FRONT_DOOR_URL:http://localhost:28740}
 legacy:
   url: ${LEGACY_URL:http://localhost:8085}

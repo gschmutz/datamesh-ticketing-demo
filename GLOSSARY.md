@@ -21,7 +21,7 @@ An operational dataset owned by a **Domain**, offered to consumers through one o
 _Avoid_: Feed, topic, dataset
 
 **Output Port**:
-The interface through which consumers read a **Data Product**, such as a Kafka topic or a **Read Model**.
+The interface through which consumers read a **Data Product**, such as a Kafka topic, a **Read Model**, a REST API or a GraphQL API.
 _Avoid_: Endpoint, channel
 
 **Input Port**:

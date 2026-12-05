@@ -10,8 +10,9 @@ type: operational
 description:
   purpose: Complete latest state of every ticket (including its comments) of the legacy ticketing system.
   usage: >-
-    Consume the Kafka topic for event-driven integration, or query the PostgreSQL read model for
-    relational access. Both ports carry the same data in different shapes.
+    Consume the Kafka topic for event-driven integration, query the PostgreSQL read model for relational access, or
+    use the REST or GraphQL API for application access. All ports carry the same data; the APIs and the topic share
+    one denormalized shape, the read model is normalized.
   limitations: >-
     Derived from the legacy system by log-based change data capture; the data is eventually consistent
     with the source and lags it by a few seconds.
@@ -29,6 +30,18 @@ outputPorts:
     type: postgresql
     version: 1.0.0
     contractId: ticketing.ticket-state.postgres
+  - id: ticketing.ticket-state.rest
+    name: ticket-state-rest
+    description: Read-only REST API over the read model, one denormalized ticket per resource.
+    type: rest
+    version: 1.0.0
+    contractId: ticketing.ticket-state.rest
+  - id: ticketing.ticket-state.graphql
+    name: ticket-state-graphql
+    description: Read-only GraphQL API over the read model, queries ticket and tickets.
+    type: graphql
+    version: 1.0.0
+    contractId: ticketing.ticket-state.graphql
 customProperties:
   - property: internalTopics
     value: "ticketing.internal.* are private to the ticketing domain and not part of this product"

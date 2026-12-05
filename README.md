@@ -2,10 +2,12 @@
 
 A showcase of **event-driven systems and operational data products (data mesh)**. A deliberately traditional
 ticketing system (CRUD app on a relational database, no events, no idea Kafka exists) is wrapped by a modern
-**adapter** that publishes its data as a **data product**, `ticket-state`, with two output ports:
+**adapter** that publishes its data as a **data product**, `ticket-state`, with four output ports:
 
-* a log-compacted **Kafka topic** (Avro, one full ticket state per record), and
-* a read-only **PostgreSQL read model** in third normal form.
+* a log-compacted **Kafka topic** (Avro, one full ticket state per record),
+* a read-only **PostgreSQL read model** in third normal form,
+* a read-only **REST API**, and
+* a read-only **GraphQL API**.
 
 Tickets can also be created asynchronously by **command**: callers such as the voice bot post to a front door, and a
 command handler creates the ticket in the legacy system (see *Creating tickets by command* below).
@@ -20,7 +22,6 @@ flowchart LR
   subgraph legacy["Legacy system (ticketing domain)"]
     UI["HTML UI"] --> APP
     API["REST API"] --> APP
-    MCP["MCP server"] --> API
     APP["legacy-app<br/>Spring Boot"] --> DB[("PostgreSQL<br/>schema legacy")]
   end
   DB -- "logical decoding" --> DBZ["Debezium<br/>Kafka Connect"]
@@ -33,6 +34,10 @@ flowchart LR
   STATE --> RM --> RMDB[("PostgreSQL<br/>schema readmodel (3NF)")]
   STATE -. "output port 1" .-> C1["consumers"]
   RMDB -. "output port 2" .-> C2["consumers"]
+  RMDB --> PAPI["ticket-state-api<br/>Spring Boot"]
+  PAPI -. "output ports 3 + 4<br/>REST, GraphQL" .-> C3["consumers"]
+  MCP["MCP server"] -- "reads" --> PAPI
+  MCP -- "update, comment" --> API
   GEN["generator.py<br/>simulated workers"] --> API
 ```
 
@@ -74,6 +79,8 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 | Ticketing UI (legacy) | http://localhost:8085 |
 | REST API | http://localhost:8085/api/tickets |
 | MCP server (Streamable HTTP) | http://localhost:8086/mcp |
+| Product REST API (`ticket-state`) | http://localhost:8087/api/tickets, OpenAPI at http://localhost:8087/ticket-state.openapi.yaml |
+| Product GraphQL API (`ticket-state`) | http://localhost:8087/graphql, GraphiQL UI at http://localhost:8087/graphiql |
 | AKHQ (Kafka UI) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Data Contract Manager | http://localhost:28382 (create an account on first visit) |
@@ -81,7 +88,7 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 | Create-ticket front door | `POST http://localhost:28740/create-ticket` (Redpanda Connect, no authentication) |
 | Read model | `psql -h localhost -U readmodel_reader -d ticketing` (password `readmodel_reader`) |
 
-> **No authentication** on the UI, the REST API or the MCP server. This is a local demo; do not expose it.
+> **No authentication** on the UI, the REST APIs, the GraphQL API or the MCP server. This is a local demo; do not expose it.
 
 ## Demo script
 
@@ -91,9 +98,9 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.
 5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
 6. **Compaction.** Make several changes to one ticket, wait ~30 s, and re-read the topic from the beginning: only the latest state per ticket remains. (Aggressive compaction settings, see below.)
-7. **Second output port.** `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
+7. **More output ports.** The same data again as a REST API (`curl localhost:8087/api/tickets?status=OPEN`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
 8. **Simulated users.** `python3 legacy-systems/ticketing/simulator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
-9. **MCP.** Point an MCP client at `http://localhost:8086/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`, all calling the same REST API.
+9. **MCP.** Point an MCP client at `http://localhost:8086/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`. Reads go through the data product's REST API, `createTicket` sends a command through the front door (it answers a `requestId`; find the ticket with `listTickets(requestId=...)` a few seconds later), and only `updateTicket` and `addComment` still call the legacy application, because no command exists for them yet.
 
 ## Creating tickets by command
 
@@ -112,7 +119,7 @@ flowchart LR
 * The ticket appears a moment later. Find it by request id: `select * from readmodel.ticket where request_id = '<requestId>'`, or watch `ticket-state` for the `requestId` field.
 * The topics belong to the ticketing domain, not to the legacy system, and are **not data products**: no data contract, the Avro schemas in [domains/ticketing/commands/create-ticket/schemas](domains/ticketing/commands/create-ticket/schemas) are the contract ([ADR 0007](docs/adr/0007-create-ticket-by-command-topic.md)).
 * A command the legacy system refuses is published on `create-ticket-rejected`; an unreachable legacy system is retried with backoff. A retry by the caller creates a second ticket (a new request id).
-* The UI, the MCP server and manual entry keep using the synchronous REST API. The generator creates `voicebot` tickets through the front door; `python3 legacy-systems/aristech-voicebot/simulator/send.py --new-ticket-share 0.5` makes the fake bot ask for a ticket first and reference it in the conversation.
+* The UI and manual entry keep using the synchronous legacy REST API; the MCP server uses the front door and the data product's APIs (see demo step 9). The generator creates `voicebot` tickets through the front door; `python3 legacy-systems/aristech-voicebot/simulator/send.py --new-ticket-share 0.5` makes the fake bot ask for a ticket first and reference it in the conversation.
 
 ## Chat & voice domain: `conversation-event`
 
@@ -196,6 +203,8 @@ them in (those copies are git-ignored).
 
 ## Tests
 
-* `mvn test` runs the legacy API integration tests against a real PostgreSQL (Testcontainers, needs Docker): idempotency, lifecycle rules, comments.
+* `mvn test` runs the legacy API and the product API (REST and GraphQL) integration tests against a real PostgreSQL (Testcontainers, needs Docker), and the command handler tests.
+* `domains/ticketing/ticket-state/tests/e2e-api.sh` requests a ticket through the front door and checks that the REST API, the GraphQL API and the Kafka record agree on it.
+* `legacy-systems/ticketing/mcp-server/tests/e2e.py` drives the MCP tools over Streamable HTTP, including the read-through-the-product behaviour.
 * `domains/ticketing/commands/create-ticket/tests/e2e.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
 * `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.

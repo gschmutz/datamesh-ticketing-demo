@@ -3770,7 +3770,7 @@
       #
       # ===== MailHog ========
       #
-      MAILHOG_enable: false
+      MAILHOG_enable: true
       MAILHOG_smtp_port: 25
       # either 'memory' or 'maildir' or 'mongodb'
       MAILHOG_storage_type: memory

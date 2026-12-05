@@ -1,0 +1,12 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing?currentSchema=readmodel}
+    username: ${DB_USER:readmodel_reader}
+    password: ${DB_PASSWORD:readmodel_reader}
+  graphql:
+    path: /graphql
+    graphiql:
+      enabled: true
+      path: /graphiql

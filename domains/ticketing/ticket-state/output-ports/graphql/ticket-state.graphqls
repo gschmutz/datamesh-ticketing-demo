@@ -1,0 +1,45 @@
+"""
+Output port ticket-state-graphql of the ticket-state data product: read-only queries over the latest state of every
+ticket. The shape is the product's own (one denormalized ticket with its comments), the same as the Kafka record.
+Timestamps are ISO-8601 strings in UTC.
+"""
+type Query {
+  "One ticket by id, or null if there is none."
+  ticket(id: ID!): Ticket
+  "Tickets, newest first. All filter fields are optional; limit is at most 200."
+  tickets(filter: TicketFilter, limit: Int = 50, offset: Int = 0): [Ticket!]!
+}
+
+type Ticket {
+  id: ID!
+  title: String!
+  description: String
+  priority: Priority!
+  status: Status!
+  reporter: String!
+  assignee: String
+  "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller."
+  requestId: String
+  createdAt: String!
+  "Latest change to the ticket or its newest comment."
+  updatedAt: String!
+  "Append-only, ordered by id."
+  comments: [Comment!]!
+}
+
+type Comment {
+  id: ID!
+  author: String!
+  text: String!
+  createdAt: String!
+}
+
+input TicketFilter {
+  status: Status
+  reporter: String
+  assignee: String
+  requestId: String
+}
+
+enum Status { OPEN IN_PROGRESS RESOLVED CLOSED }
+enum Priority { LOW MEDIUM HIGH CRITICAL }
