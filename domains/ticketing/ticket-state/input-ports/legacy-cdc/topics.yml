@@ -1,4 +1,4 @@
-# INTERNAL topics of the ticketing domain: raw change records of the legacy tables written by Debezium.
+# PRIVATE topics of the ticketing domain (priv.<domain>.<name>.cdc.v<n>, ADR 0011): raw change records of the legacy tables written by Debezium.
 # Not a data product - no contract, outside consumers must not read them. Created up front so the
 # adapter's Kafka Streams topology never starts before its source topics exist.
 apiVersion: "kafka.jikkou.io/v1beta2"
@@ -6,28 +6,28 @@ kind: "KafkaTopicList"
 metadata: {}
 items:
   - metadata:
-      name: 'ticketing.internal.legacy.tkt'
+      name: 'priv.ticketing.tkt.cdc.v1'
     spec:
       partitions: 1
       replicas: 1
       configs:
         cleanup.policy: compact
   - metadata:
-      name: 'ticketing.internal.legacy.tkt_cmt'
+      name: 'priv.ticketing.tkt-cmt.cdc.v1'
     spec:
       partitions: 1
       replicas: 1
       configs:
         cleanup.policy: compact
   - metadata:
-      name: 'ticketing.internal.legacy.tkt_req'
+      name: 'priv.ticketing.tkt-req.cdc.v1'
     spec:
       partitions: 1
       replicas: 1
       configs:
         cleanup.policy: compact
   - metadata:
-      name: 'ticketing.internal.legacy.usr'
+      name: 'priv.ticketing.usr.cdc.v1'
     spec:
       partitions: 1
       replicas: 1

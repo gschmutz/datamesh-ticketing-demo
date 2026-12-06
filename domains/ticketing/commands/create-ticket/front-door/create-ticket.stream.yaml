@@ -1,6 +1,6 @@
 # Front door of the ticketing domain for callers that cannot write to Kafka (e.g. the voice bot).
 # POST /create-ticket with a JSON ticket -> the request is validated, given a request id, Avro-encoded
-# against the registered schema create-ticket-command-value and written to the command topic.
+# against the registered schema priv.ticketing.create-ticket.command.v1-value and written to the command topic.
 # Answers 202 {"requestId": "..."} as soon as Kafka has the command (the ticket does not exist yet),
 # or 400 {"error": "..."} for an invalid request, or 401 when the request carries no valid bearer token.
 # Callers authenticate with an OAuth2 access token (client-credentials flow, realm "ticketing" in Keycloak). The token is checked
@@ -59,7 +59,7 @@ pipeline:
         # structural check: unknown priority, wrong types etc. are rejected by the schema
         - schema_registry_encode:
             url: ${KAFKA_SCHEMA_REGISTRY_URL}
-            subject: create-ticket-command-value
+            subject: priv.ticketing.create-ticket.command.v1-value
             avro_raw_json: true
     - catch:
         - mapping: |
@@ -82,7 +82,7 @@ output:
             outputs:
               - kafka_franz:
                   seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
-                  topic: create-ticket-command
+                  topic: priv.ticketing.create-ticket.command.v1
                   key: '${! meta("requestId") }'
                   metadata:
                     include_patterns: ["^(requestId|requestedBy)$"]

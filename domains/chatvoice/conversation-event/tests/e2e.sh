@@ -14,7 +14,7 @@ echo "posted payload with reason $MARK"
 echo -n "waiting for conversation-event record "
 for i in $(seq 1 30); do
   REC=$(docker exec schema-registry-1 kafka-avro-console-consumer --bootstrap-server kafka-1:19092 \
-    --topic conversation-event --from-beginning --timeout-ms 4000 \
+    --topic pub.chatvoice.conversation.event.v1 --from-beginning --timeout-ms 4000 \
     --property schema.registry.url=http://schema-registry-1:8081 2>/dev/null | grep "\"reason\":\"$MARK\"" | tail -1 || true)
   [ -n "$REC" ] && break
   echo -n "."

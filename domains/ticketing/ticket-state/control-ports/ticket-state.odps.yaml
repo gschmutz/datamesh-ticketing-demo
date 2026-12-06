@@ -46,4 +46,4 @@ outputPorts:
     contractId: ticketing.ticket-state.graphql
 customProperties:
   - property: internalTopics
-    value: "ticketing.internal.* are private to the ticketing domain and not part of this product"
+    value: "priv.ticketing.* topics are private to the ticketing domain and not part of this product"

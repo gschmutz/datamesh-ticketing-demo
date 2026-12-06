@@ -4,7 +4,7 @@ metadata: {}
 items:
   # INTERNAL: the bot's Raw Payload exactly as received. Not a data product, no contract.
   - metadata:
-      name: 'chatvoice.internal.bot.raw'
+      name: 'priv.chatvoice.bot-webhook.event.v1'
     spec:
       partitions: 1
       replicas: 1

@@ -1,11 +1,11 @@
 #!/bin/bash
 # End-to-end test of the command path against the RUNNING stack (after ./deploy.sh):
-#   front door -> create-ticket-command -> command-handler -> legacy API -> CDC -> ticket-state / read model
+#   front door -> priv.ticketing.create-ticket.command.v1 -> command-handler -> legacy API -> CDC -> ticket-state / read model
 # 1. a valid command is accepted (202) and the returned request id shows up on the created ticket
 #    (ticket-state record and read model),
 # 2. an invalid command is refused synchronously (400),
 # 3. a command the legacy system refuses (blank title, which bypasses the front door because it is written
-#    straight to Kafka) is published on create-ticket-rejected.
+#    straight to Kafka) is published on priv.ticketing.create-ticket-rejected.event.v1.
 set -euo pipefail
 
 # every call needs an access token of a caller (OAuth2 client-credentials flow, realm "ticketing")
@@ -42,7 +42,7 @@ echo
 [ -n "$ROW" ] || { echo "FAIL: no ticket with request_id $RID in the read model"; exit 1; }
 [ "${ROW#*|}" = "$TITLE|HIGH|e2e" ] || { echo "FAIL: read model row was '$ROW'"; exit 1; }
 echo "OK  read model: $ROW"
-REC=$(consume ticket-state | grep "\"requestId\":{\"string\":\"$RID\"}" | tail -1)
+REC=$(consume pub.ticketing.ticket.state.v1 | grep "\"requestId\":{\"string\":\"$RID\"}" | tail -1)
 [ -n "$REC" ] || { echo "FAIL: no ticket-state record carries requestId $RID"; exit 1; }
 echo "OK  ticket-state record carries the requestId"
 
@@ -63,20 +63,20 @@ for H in "X-No-Token: 1" "Authorization: Bearer forged"; do
 done
 echo "OK  front door refuses requests without a valid token (401)"
 
-# --- 3. command refused by the legacy system -> create-ticket-rejected
+# --- 3. command refused by the legacy system -> priv.ticketing.create-ticket-rejected.event.v1
 BAD_RID="e2e-rejected-$(date +%s)"
 printf 'requestId:%s\t%s\t{"title":"   ","description":null,"priority":"LOW","reporter":"e2e"}\n' "$BAD_RID" "$BAD_RID" | \
-  docker exec -i schema-registry-1 kafka-avro-console-producer --bootstrap-server kafka-1:19092 --topic create-ticket-command \
+  docker exec -i schema-registry-1 kafka-avro-console-producer --bootstrap-server kafka-1:19092 --topic priv.ticketing.create-ticket.command.v1 \
     --property schema.registry.url=http://schema-registry-1:8081 \
     --property value.schema="$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))' "$SCHEMA")" \
     --property parse.headers=true --property parse.key=true --property key.separator=$'\t' \
     --property key.serializer=org.apache.kafka.common.serialization.StringSerializer > /dev/null
 echo -n "waiting for the rejection "
 for i in $(seq 1 20); do
-  REJ=$(consume create-ticket-rejected | grep "\"requestId\":\"$BAD_RID\"" | tail -1)
+  REJ=$(consume priv.ticketing.create-ticket-rejected.event.v1 | grep "\"requestId\":\"$BAD_RID\"" | tail -1)
   [ -n "$REJ" ] && break
   echo -n "."
 done
 echo
-[ -n "${REJ:-}" ] || { echo "FAIL: no rejection for $BAD_RID on create-ticket-rejected"; exit 1; }
+[ -n "${REJ:-}" ] || { echo "FAIL: no rejection for $BAD_RID on priv.ticketing.create-ticket-rejected.event.v1"; exit 1; }
 echo "OK  rejected: $REJ"

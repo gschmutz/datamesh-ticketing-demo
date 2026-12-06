@@ -3,7 +3,7 @@
 # Runs inside the Schema Registry container, which ships kafka-avro-console-consumer.
 exec docker exec schema-registry-1 kafka-avro-console-consumer \
   --bootstrap-server kafka-1:19092 \
-  --topic ticket-state \
+  --topic pub.ticketing.ticket.state.v1 \
   --property schema.registry.url=http://schema-registry-1:8081 \
   --property print.key=true \
   --property key.separator=" => " \

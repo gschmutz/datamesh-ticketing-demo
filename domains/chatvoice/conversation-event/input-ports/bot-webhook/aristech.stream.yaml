@@ -14,4 +14,4 @@ input:
 output:
   kafka_franz:
     seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
-    topic: chatvoice.internal.bot.raw
+    topic: priv.chatvoice.bot-webhook.event.v1

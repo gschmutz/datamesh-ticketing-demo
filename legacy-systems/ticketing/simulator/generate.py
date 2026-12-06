@@ -4,7 +4,7 @@
 Simulates support workers who pick up OPEN tickets, comment on them and move them through the lifecycle
 OPEN -> IN_PROGRESS -> RESOLVED -> CLOSED (sometimes reopening). Optionally also creates new tickets,
 a share of them as reporter "voicebot", so manual and voice-bot tickets get worked on as well.
-Voice-bot tickets are submitted as commands through the front door (create-ticket-command), like the real bot
+Voice-bot tickets are submitted as commands through the front door (priv.ticketing.create-ticket.command.v1), like the real bot
 would, so they appear a moment later; all other tickets are created synchronously through the REST API.
 
 Examples:

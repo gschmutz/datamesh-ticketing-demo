@@ -132,3 +132,9 @@ services:
       schema-registry-1:
         condition: service_healthy
     restart: unless-stopped
+
+  # topic names are validated with the regex of deploy/topic-naming.env (ADR 0011); deploy.sh loads it into its
+  # environment, from where compose takes it (this replaces the permissive default of the Platys service)
+  jikkou:
+    environment:
+      VALIDATION_DEFAULT_TOPIC_NAME_REGEX: ${VALIDATION_DEFAULT_TOPIC_NAME_REGEX:?start the stack with deploy.sh}

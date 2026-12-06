@@ -49,7 +49,7 @@ class CreateTicketHandlerTest {
         kafka = mock(KafkaTemplate.class);
         when(kafka.send(anyString(), anyString(), any(GenericRecord.class))).thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
         var props = new CommandHandlerApplication.Props("http://127.0.0.1:" + legacy.getAddress().getPort(),
-                "create-ticket-command", "create-ticket-rejected", 10, 100);
+                "priv.ticketing.create-ticket.command.v1", "priv.ticketing.create-ticket-rejected.event.v1", 10, 100);
         handler = new CreateTicketHandler(kafka, props);
         var parser = new Schema.Parser();
         commandSchema = parser.parse(getClass().getResourceAsStream("/create-ticket-command.avsc"));
@@ -92,7 +92,7 @@ class CreateTicketHandlerTest {
         answer = "{\"error\":\"title must not be blank\"}";
         handler.handle("req-2", command());
         var captor = ArgumentCaptor.forClass(GenericRecord.class);
-        verify(kafka).send(eq("create-ticket-rejected"), eq("req-2"), captor.capture());
+        verify(kafka).send(eq("priv.ticketing.create-ticket-rejected.event.v1"), eq("req-2"), captor.capture());
         assertEquals("title must not be blank", captor.getValue().get("reason"));
         assertEquals(400, captor.getValue().get("httpStatus"));
         assertEquals("req-2", captor.getValue().get("requestId"));

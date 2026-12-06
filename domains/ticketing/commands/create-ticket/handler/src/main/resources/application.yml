@@ -1,7 +1,7 @@
 handler:
   legacy-url: ${LEGACY_URL:http://localhost:28800}
-  command-topic: create-ticket-command
-  rejected-topic: create-ticket-rejected
+  command-topic: priv.ticketing.create-ticket.command.v1
+  rejected-topic: priv.ticketing.create-ticket-rejected.event.v1
   retry-initial-ms: 1000
   retry-max-ms: 30000
 server:

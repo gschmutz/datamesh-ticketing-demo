@@ -4,7 +4,7 @@ metadata: {}
 items:
   # DATA PRODUCT conversation-event: immutable event stream (not compacted, see ADR 0005)
   - metadata:
-      name: 'conversation-event'
+      name: 'pub.chatvoice.conversation.event.v1'
     spec:
       partitions: 1
       replicas: 1

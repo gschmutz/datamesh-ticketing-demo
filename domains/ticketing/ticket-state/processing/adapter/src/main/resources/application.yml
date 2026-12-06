@@ -1,11 +1,11 @@
 adapter:
   kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
   schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
-  ticket-topic: ticketing.internal.legacy.tkt
-  comment-topic: ticketing.internal.legacy.tkt_cmt
-  request-topic: ticketing.internal.legacy.tkt_req
-  user-topic: ticketing.internal.legacy.usr
-  state-topic: ticket-state
+  ticket-topic: priv.ticketing.tkt.cdc.v1
+  comment-topic: priv.ticketing.tkt-cmt.cdc.v1
+  request-topic: priv.ticketing.tkt-req.cdc.v1
+  user-topic: priv.ticketing.usr.cdc.v1
+  state-topic: pub.ticketing.ticket.state.v1
 spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing?currentSchema=readmodel}

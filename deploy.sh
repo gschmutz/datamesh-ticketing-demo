@@ -43,6 +43,19 @@ rm -f "${JIKKOU}"/*.yml
 rm -rf "${JIKKOU}/domains"
 rsync -am --include='*/' --include='topics.yml' --exclude='*' domains "${JIKKOU}/"
 
+# Topic naming convention (ADR 0011): the name pattern is validated by Jikkou itself (nothing is applied), the rules
+# about domain, visibility and compaction by a small script. Both fail the deploy before anything is started.
+echo ">> Checking the topic naming convention"
+python3 deploy/check-topics.py domains || exit 1
+set -a; . deploy/topic-naming.env; set +a
+docker run --rm -e JIKKOU_KAFKA_BROKERS_WAIT_FOR_ENABLED=false -e VALIDATION_DEFAULT_TOPIC_NAME_REGEX \
+  -v "${JIKKOU}:/jikkou:ro" \
+  -v "${DATAPLATFORM_HOME}/conf/jikkou/application.conf:/appuser/.jikkou/application.conf:ro" \
+  -v "${DATAPLATFORM_HOME}/conf/jikkou/config:/etc/jikkou/config:ro" \
+  docker.io/streamthoughts/jikkou:latest validate --files /jikkou/ --file-name '**/*.{yaml,yml}' > /dev/null \
+  || { echo "FAIL: a topic name does not follow <pub|priv>.<domain>.<name>.<state|event|cdc|command>.v<n> (run: docker run ... jikkou validate for details)"; exit 1; }
+echo "   Jikkou: all topic names valid"
+
 # contracts and descriptors, for reference inside the stack: artefacts/<domain>/<product>/...
 for d in domains/*/; do
   rsync -am --delete --exclude=target --exclude=processing --exclude=handler --exclude=tests \
@@ -83,6 +96,8 @@ docker build -q -t ticketing/chatvoice-adapter:latest \
   -f domains/chatvoice/conversation-event/processing/adapter/Dockerfile domains/chatvoice/conversation-event > /dev/null
 
 # ---- 4. start infrastructure, then everything ----
+# one-time clean reset when the topics still exist under their old names (ADR 0011)
+CONNECT_URL=${CONNECT_URL} SR_URL=${SR_URL} deploy/migrate-topic-names.sh
 cd "${DATAPLATFORM_HOME}"
 echo ">> Starting the stack"
 docker compose up -d
@@ -129,7 +144,7 @@ Ticketing demo is up:
   Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
   Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
-  Create-ticket front door  POST http://localhost:28740/create-ticket   (-> create-ticket-command, bearer token required)
+  Create-ticket front door  POST http://localhost:28740/create-ticket   (-> priv.ticketing.create-ticket.command.v1, bearer token required)
   AKHQ             http://localhost:28107      (user: admin / password: abc123!)
   Data Contract Mgr http://localhost:28382     (sign up on first visit)
   Kafka Connect UI http://localhost:28103

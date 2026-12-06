@@ -2,7 +2,7 @@
   "type": "record",
   "name": "CreateTicketCommand",
   "namespace": "io.github.gschmutz.datamesh.ticketing.command",
-  "doc": "Command: create a ticket in the ticketing system. Topic create-ticket-command, key and Kafka header 'requestId' = the request id assigned by the front door. Not a data product, so it has no data contract; this schema is its contract.",
+  "doc": "Command: create a ticket in the ticketing system. Topic priv.ticketing.create-ticket.command.v1, key and Kafka header 'requestId' = the request id assigned by the front door. Not a data product, so it has no data contract; this schema is its contract.",
   "fields": [
     {"name": "title", "type": "string", "doc": "Not blank, at most 200 characters"},
     {"name": "description", "type": ["null", "string"], "default": null},

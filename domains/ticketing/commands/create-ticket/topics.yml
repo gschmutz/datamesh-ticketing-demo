@@ -4,7 +4,7 @@ apiVersion: "kafka.jikkou.io/v1beta2"
 kind: "KafkaTopicList"
 metadata: {}
 items:
-  - metadata: {name: 'create-ticket-command'}
+  - metadata: {name: 'priv.ticketing.create-ticket.command.v1'}
     spec: {partitions: 1, replicas: 1, configs: {cleanup.policy: delete, retention.ms: 604800000}}
-  - metadata: {name: 'create-ticket-rejected'}
+  - metadata: {name: 'priv.ticketing.create-ticket-rejected.event.v1'}
     spec: {partitions: 1, replicas: 1, configs: {cleanup.policy: delete, retention.ms: 604800000}}

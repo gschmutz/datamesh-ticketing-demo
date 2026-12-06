@@ -40,7 +40,7 @@ print("OK  GraphQL:", json.dumps(t[0]))'
 
 KAFKA=""
 for i in $(seq 1 10); do
-  KAFKA=$(docker exec schema-registry-1 kafka-avro-console-consumer --bootstrap-server kafka-1:19092 --topic ticket-state \
+  KAFKA=$(docker exec schema-registry-1 kafka-avro-console-consumer --bootstrap-server kafka-1:19092 --topic pub.ticketing.ticket.state.v1 \
     --from-beginning --timeout-ms 4000 --property schema.registry.url=http://schema-registry-1:8081 2>/dev/null \
     | grep "\"requestId\":{\"string\":\"$RID\"}" | tail -1 || true)
   [ -n "$KAFKA" ] && break

@@ -15,7 +15,7 @@ echo "created ticket $ID ($TITLE) with one comment"
 echo -n "waiting for ticket-state record "
 for i in $(seq 1 40); do
   REC=$(docker exec schema-registry-1 kafka-avro-console-consumer --bootstrap-server kafka-1:19092 \
-    --topic ticket-state --from-beginning --timeout-ms 4000 \
+    --topic pub.ticketing.ticket.state.v1 --from-beginning --timeout-ms 4000 \
     --property schema.registry.url=http://schema-registry-1:8081 2>/dev/null | grep "\"title\":\"$TITLE\"" | grep '"text":"hello"' | tail -1 || true)
   [ -n "$REC" ] && break
   echo -n "."

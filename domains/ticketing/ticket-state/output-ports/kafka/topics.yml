@@ -3,7 +3,7 @@ kind: "KafkaTopicList"
 metadata: {}
 items:
   - metadata:
-      name: 'ticket-state'
+      name: 'pub.ticketing.ticket.state.v1'
     spec:
       partitions: 1
       replicas: 1

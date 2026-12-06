@@ -27,4 +27,4 @@ outputPorts:
     contractId: chatvoice.conversation-event.kafka
 customProperties:
   - property: internalTopics
-    value: "chatvoice.internal.* are private to the chatvoice domain and not part of this product"
+    value: "priv.chatvoice.* topics are private to the chatvoice domain and not part of this product"

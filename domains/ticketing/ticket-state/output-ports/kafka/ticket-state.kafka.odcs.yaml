@@ -21,8 +21,8 @@ servers:
     host: kafka-1:19092
     format: avro
     description: >-
-      Topic ticket-state. Log compaction with demo-only aggressive settings (segment.ms, min.cleanable.dirty.ratio).
-      Key: ticket id as string. Value schema registered in Schema Registry (subject ticket-state-value,
+      Topic pub.ticketing.ticket.state.v1. Log compaction with demo-only aggressive settings (segment.ms, min.cleanable.dirty.ratio).
+      Key: ticket id as string. Value schema registered in Schema Registry (subject pub.ticketing.ticket.state.v1-value,
       compatibility BACKWARD); source: ticket-state.avsc.
 schema:
   - name: TicketState
