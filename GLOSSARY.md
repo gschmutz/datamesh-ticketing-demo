@@ -40,6 +40,18 @@ _Avoid_: Management endpoint, admin port
 A queryable relational **Output Port** in PostgreSQL, modelled in third normal form and kept up to date from a **Data Product**'s Kafka topic.
 _Avoid_: Replica, reporting database
 
+**Caller**:
+A client that proves its identity with an access token before it uses a **Front Door**, an **Output Port** served over HTTP, or the **MCP Server**: an application, a bot or a person's tool, not a person. Authentication establishes who the caller is; which tickets it may see is decided by the **Access Policy**.
+_Avoid_: User, consumer, client application
+
+**Subject**:
+The person a **Caller** acts for, identified only by the name the caller states: the platform never authenticates a subject, it trusts the statement only from callers allowed to make it. A ticket belongs to a subject when the subject is its reporter or its assignee.
+_Avoid_: User, customer, end user
+
+**Access Policy**:
+The rules that decide which tickets a **Caller**, acting for a **Subject** or not, may read through the REST and GraphQL **Output Ports**; they are kept apart from the application code.
+_Avoid_: Permissions, ACL, filter
+
 **Internal Topic**:
 A Kafka topic private to a **Domain**, such as the raw output of a **Legacy System**; it has no **Data Contract** and outside consumers must not read it.
 _Avoid_: Raw topic, staging topic

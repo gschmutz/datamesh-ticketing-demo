@@ -1,0 +1,9 @@
+# Callers authenticate with OAuth2 tokens that each service checks itself
+
+The front door, the REST and GraphQL output ports and the MCP endpoint accept only requests from an authenticated **Caller**. Keycloak (part of the Platys stack, realm `ticketing`) issues access tokens through the OAuth2 client-credentials flow, one client per caller (`voicebot`, `mcp-server`, `demo-client`). Every token carries the audience `ticketing`, and the Spring services (product API, MCP server) verify issuer, signature and audience themselves. The front door, which is Redpanda Connect and cannot verify a JWT against a key set, asks Keycloak whether the token is active (introspection) and puts the caller's client id on the command as the Kafka header `requestedBy`, next to `requestId`. The MCP server uses its own client, not the token of its caller, when it calls the product API and the front door.
+
+* **Considered, shared API keys:** one secret per client checked by each service is the least work, but there is no identity provider, no expiry and no revocation, and it shows nothing of how data products are secured in practice.
+* **Considered, an API gateway (Kong) in front of everything:** one place to enforce authentication, but then every service is open to anyone who reaches it directly, and the gateway becomes a component the whole demo depends on. Tokens checked in the services keep each of them secure when it runs on its own.
+* **Cost:** every caller needs a client and a token fetch, and the front door makes one call to Keycloak per request. That is fine for a demo and would be replaced by local signature checks in production.
+* **What it does not do:** authorization. Any authenticated caller may use every operation. Per-client scopes are the next step if a product needs them.
+* **Demo secrets:** the client secrets are in `deploy/keycloak/ticketing-realm.json` in the repository, like the other demo credentials. Never use them anywhere else.

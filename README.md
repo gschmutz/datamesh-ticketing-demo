@@ -79,16 +79,27 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 | Ticketing UI (legacy) | http://localhost:28800 |
 | REST API | http://localhost:28800/api/tickets |
 | MCP server (Streamable HTTP) | http://localhost:28801/mcp |
-| Product REST API (`ticket-state`) | http://localhost:28802/api/tickets, OpenAPI at http://localhost:28802/ticket-state.openapi.yaml |
+| Product REST API (`ticket-state`, bearer token) | http://localhost:28802/api/tickets, OpenAPI at http://localhost:28802/ticket-state.openapi.yaml |
 | Product GraphQL API (`ticket-state`) | http://localhost:28802/graphql, GraphiQL UI at http://localhost:28802/graphiql |
 | AKHQ (Kafka UI) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
+| Keycloak (admin / `abc123!`) | http://localhost:28204 (realm `ticketing`) |
 | Data Contract Manager | http://localhost:28382 (create an account on first visit) |
 | Schema Registry | http://localhost:8081 |
-| Create-ticket front door | `POST http://localhost:28740/create-ticket` (Redpanda Connect, no authentication) |
+| Create-ticket front door | `POST http://localhost:28740/create-ticket` (Redpanda Connect, bearer token required) |
 | Read model | `psql -h localhost -U readmodel_reader -d ticketing` (password `readmodel_reader`) |
 
-> **No authentication** on the UI, the REST APIs, the GraphQL API or the MCP server. This is a local demo; do not expose it.
+> **Authentication.** The front door, the product's REST and GraphQL APIs and the MCP endpoint need an OAuth2 access token from Keycloak (realm `ticketing`); the legacy UI and its REST API still have none. Everything is a local demo with demo secrets in the repository: do not expose it.
+>
+> ```bash
+> TOKEN=$(curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect/token \
+>   -d grant_type=client_credentials -d client_id=demo-client -d client_secret=demo-client-secret | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+> curl -H "Authorization: Bearer $TOKEN" localhost:28802/api/tickets
+> ```
+>
+> Clients: `demo-client` (curl, tests), `voicebot`, `mcp-server`; the secret of each is `<client>-secret`. Tokens live 5 minutes. In GraphiQL add `{"Authorization": "Bearer <token>"}` on the Headers tab. See [ADR 0009](docs/adr/0009-oauth2-tokens-checked-in-the-services.md).
+>
+> **Which tickets a caller sees** ([ADR 0010](docs/adr/0010-ticket-access-policy-in-opa-for-a-trusted-subject.md)): the REST and GraphQL APIs ask the platform's Open Policy Agent (policy: [ticket-access.rego](domains/ticketing/ticket-state/output-ports/policy/ticket-access.rego)). `demo-client` has the role `ticketing-read-all` and sees every ticket. `mcp-server` has `ticketing-act-on-behalf`: it names the person it acts for in the header `X-On-Behalf-Of` and sees only the tickets that person reported or is assigned to (no header: no tickets). `voicebot` has no role. Naming a person without the role answers 403; a ticket of someone else answers 404. Try it with the token of `mcp-server`: `curl -H "Authorization: Bearer $TOKEN" -H 'X-On-Behalf-Of: frank' localhost:28802/api/tickets`. The MCP server forwards the `X-On-Behalf-Of` header of its own caller. Test the policy alone: `docker run --rm -v $PWD/domains/ticketing/ticket-state/output-ports/policy:/policy openpolicyagent/opa test /policy`.
 
 ## Demo script
 
@@ -98,9 +109,9 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.
 5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
 6. **Compaction.** Make several changes to one ticket, wait ~30 s, and re-read the topic from the beginning: only the latest state per ticket remains. (Aggressive compaction settings, see below.)
-7. **More output ports.** The same data again as a REST API (`curl localhost:28802/api/tickets?status=OPEN`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
+7. **More output ports.** The same data again as a REST API (`curl -H "Authorization: Bearer $TOKEN" "localhost:28802/api/tickets?status=OPEN"`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
 8. **Simulated users.** `python3 legacy-systems/ticketing/simulator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
-9. **MCP.** Point an MCP client at `http://localhost:28801/mcp`: tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`. Reads go through the data product's REST API, `createTicket` sends a command through the front door (it answers a `requestId`; find the ticket with `listTickets(requestId=...)` a few seconds later), and only `updateTicket` and `addComment` still call the legacy application, because no command exists for them yet.
+9. **MCP.** Point an MCP client at `http://localhost:28801/mcp` (it must send a bearer token): tools `createTicket`, `listTickets`, `getTicket`, `updateTicket`, `addComment`. Reads go through the data product's REST API, `createTicket` sends a command through the front door (it answers a `requestId`; find the ticket with `listTickets(requestId=...)` a few seconds later), and only `updateTicket` and `addComment` still call the legacy application, because no command exists for them yet.
 
 ## Creating tickets by command
 
@@ -115,7 +126,7 @@ flowchart LR
   APP -.-> STATE[["ticket-state<br/>carries requestId"]]
 ```
 
-* `curl -X POST localhost:28740/create-ticket -H 'Content-Type: application/json' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'` answers `202 {"requestId":"..."}`; invalid input answers `400 {"error":"..."}` and never reaches Kafka.
+* `curl -X POST localhost:28740/create-ticket -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'` answers `202 {"requestId":"..."}`; invalid input answers `400 {"error":"..."}` and never reaches Kafka.
 * The ticket appears a moment later. Find it by request id: `select * from readmodel.ticket where request_id = '<requestId>'`, or watch `ticket-state` for the `requestId` field.
 * The topics belong to the ticketing domain, not to the legacy system, and are **not data products**: no data contract, the Avro schemas in [domains/ticketing/commands/create-ticket/schemas](domains/ticketing/commands/create-ticket/schemas) are the contract ([ADR 0007](docs/adr/0007-create-ticket-by-command-topic.md)).
 * A command the legacy system refuses is published on `create-ticket-rejected`; an unreachable legacy system is retried with backoff. A retry by the caller creates a second ticket (a new request id).
@@ -197,7 +208,7 @@ legacy-systems/aristech-voicebot/  the external voice bot: only its simulator (f
 domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket, mcp-server (AI agent interface)
 domains/chatvoice/            conversation-event (webhook -> adapter -> Kafka)
 deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
-deploy/                       platform glue: docker-compose.override.yml, shared Redpanda Connect config, schema registration
+deploy/                       platform glue: docker-compose.override.yml, Keycloak realm, shared Redpanda Connect config, schema registration
 infra/platys/                 Platys config.yml (the generated stack is not versioned)
 docs/adr/                     architecture decision records
 ```
@@ -214,8 +225,8 @@ them in (those copies are git-ignored).
 
 ## Tests
 
-* `mvn test` runs the legacy API and the product API (REST and GraphQL) integration tests against a real PostgreSQL (Testcontainers, needs Docker), and the command handler tests.
-* `domains/ticketing/ticket-state/tests/e2e-api.sh` requests a ticket through the front door and checks that the REST API, the GraphQL API and the Kafka record agree on it.
+* `mvn test` runs the legacy API and the product API (REST and GraphQL) integration tests against a real PostgreSQL and a real OPA loaded with the Access Policy (Testcontainers, needs Docker), and the command handler tests. The Rego unit tests of the policy run with `opa test` (also from `deploy.sh`).
+* `domains/ticketing/ticket-state/tests/e2e-api.sh` requests a ticket through the front door and checks that the REST API, the GraphQL API and the Kafka record agree on it, and that the Access Policy shows it only to the reporter's Subject.
 * `domains/ticketing/mcp-server/tests/e2e.py` drives the MCP tools over Streamable HTTP, including the read-through-the-product behaviour.
 * `domains/ticketing/commands/create-ticket/tests/e2e.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
 * `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.
