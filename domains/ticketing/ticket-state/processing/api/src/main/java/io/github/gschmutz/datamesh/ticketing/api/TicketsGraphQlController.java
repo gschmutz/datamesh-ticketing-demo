@@ -15,21 +15,23 @@ public class TicketsGraphQlController {
 
     private final TicketReader reader;
     private final AccessPolicy policy;
+    private final PiiMasking masking;
 
-    public TicketsGraphQlController(TicketReader reader, AccessPolicy policy) {
+    public TicketsGraphQlController(TicketReader reader, AccessPolicy policy, PiiMasking masking) {
         this.reader = reader;
         this.policy = policy;
+        this.masking = masking;
     }
 
     @QueryMapping
     public Ticket ticket(@Argument long id) {
-        return policy.readable(reader.find(id)).orElse(null);
+        return masking.apply(policy.readable(reader.find(id))).orElse(null);
     }
 
     @QueryMapping
     public List<Ticket> tickets(@Argument TicketFilter filter, @Argument Integer limit, @Argument Integer offset) {
         var f = filter == null ? TicketReader.Filter.NONE
                 : new TicketReader.Filter(filter.status(), filter.reporter(), filter.assignee(), filter.requestId());
-        return reader.list(f, policy.visibility(), limit, offset);
+        return masking.apply(reader.list(f, policy.visibility(), limit, offset));
     }
 }

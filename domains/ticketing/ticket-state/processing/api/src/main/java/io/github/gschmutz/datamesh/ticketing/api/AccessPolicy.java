@@ -45,7 +45,7 @@ public class AccessPolicy {
     }
 
     /** Ticket fields the policy may refer to, mapped to the columns of the read-model query. */
-    private static final Map<String, String> COLUMNS = Map.of("reporter", "r.name", "assignee", "a.name");
+    private static final Map<String, String> COLUMNS = Map.of("reporter", "r.username", "assignee", "a.username");
 
     private final RestClient opa;
 
@@ -120,6 +120,17 @@ public class AccessPolicy {
     private static boolean isRef(JsonNode term, String function) {
         JsonNode value = term.path("value");
         return "ref".equals(term.path("type").asText()) && value.size() == 1 && function.equals(value.get(0).path("value").asText());
+    }
+
+    /** The decision of the PII policy for one person: for every PII field "unmasked", "partial" or "redacted". */
+    Map<String, String> piiDecision(String username) {
+        Map<String, Object> input = new HashMap<>(input());
+        input.put("person", username == null ? "" : username);
+        JsonNode decision = post("/v1/data/ticketing/pii/decision", Map.of("input", input)).path("result");
+        if (!decision.isObject()) throw new PolicyUnavailableException("No PII decision from OPA", null);
+        Map<String, String> result = new HashMap<>();
+        decision.fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
+        return result;
     }
 
     private JsonNode post(String path, Object body) {

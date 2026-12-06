@@ -11,6 +11,16 @@
     {"name": "status", "type": {"type": "enum", "name": "TicketStatus", "symbols": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"], "default": "OPEN"}},
     {"name": "reporter", "type": "string"},
     {"name": "assignee", "type": ["null", "string"], "default": null},
+    {"name": "reporterDetails", "type": ["null", {
+      "type": "record", "name": "PersonDetails",
+      "doc": "Personal data (PII) of a person, as the legacy system holds it. Every field is optional.",
+      "fields": [
+        {"name": "firstName", "type": ["null", "string"], "default": null},
+        {"name": "lastName", "type": ["null", "string"], "default": null},
+        {"name": "email", "type": ["null", "string"], "default": null},
+        {"name": "phone", "type": ["null", "string"], "default": null}
+      ]}], "default": null, "doc": "Personal data of the reporter (reporter is the person's username)"},
+    {"name": "assigneeDetails", "type": ["null", "PersonDetails"], "default": null, "doc": "Personal data of the assignee"},
     {"name": "requestId", "type": ["null", "string"], "default": null, "doc": "Idempotency key the ticket was created with; for tickets created through the create-ticket front door, the request id returned to the caller"},
     {"name": "createdAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
     {"name": "updatedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Latest change to the ticket or its newest comment"},
@@ -18,6 +28,7 @@
       "type": "record", "name": "TicketComment", "fields": [
         {"name": "id", "type": "long"},
         {"name": "author", "type": "string"},
+        {"name": "authorDetails", "type": ["null", "PersonDetails"], "default": null, "doc": "Personal data of the author"},
         {"name": "text", "type": "string"},
         {"name": "createdAt", "type": {"type": "long", "logicalType": "timestamp-millis"}}
       ]}}, "default": []}

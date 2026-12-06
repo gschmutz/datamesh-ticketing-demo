@@ -11,7 +11,7 @@ team:
 dataProduct: ticket-state
 description:
   purpose: Relational, read-only access to the latest state of each ticket.
-  usage: Connect with the read-only role readmodel_reader and query schema readmodel.
+  usage: Connect with the read-only role readmodel_reader and query schema readmodel. Personal data of people is available masked, in the view person_masked.
   limitations: >-
     Eventually consistent with the legacy ticketing system (no lag is promised). Consumers have read access only and
     must never use the legacy schema.
@@ -32,8 +32,8 @@ schema:
       - {name: description, logicalType: string, physicalType: text}
       - {name: priority_code, logicalType: string, physicalType: varchar(10), required: true, description: References priority.code}
       - {name: status_code, logicalType: string, physicalType: varchar(12), required: true, description: References status.code}
-      - {name: reporter_id, logicalType: integer, physicalType: bigint, required: true, description: References person.id}
-      - {name: assignee_id, logicalType: integer, physicalType: bigint, description: References person.id}
+      - {name: reporter_id, logicalType: integer, physicalType: bigint, required: true, description: References person_masked.id}
+      - {name: assignee_id, logicalType: integer, physicalType: bigint, description: References person_masked.id}
       - {name: request_id, logicalType: string, physicalType: varchar(200), unique: true, description: "Idempotency key the ticket was created with (the request id returned by the create-ticket front door). Null if created without a key."}
       - {name: created_at, logicalType: timestamp, physicalType: timestamptz, required: true}
       - {name: updated_at, logicalType: timestamp, physicalType: timestamptz, required: true}
@@ -43,16 +43,22 @@ schema:
     properties:
       - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true}
       - {name: ticket_id, logicalType: integer, physicalType: bigint, required: true, description: References ticket.id}
-      - {name: author_id, logicalType: integer, physicalType: bigint, required: true, description: References person.id}
+      - {name: author_id, logicalType: integer, physicalType: bigint, required: true, description: References person_masked.id}
       - {name: text, logicalType: string, physicalType: text, required: true}
       - {name: created_at, logicalType: timestamp, physicalType: timestamptz, required: true}
-  - name: person
+  - name: person_masked
     logicalType: object
-    physicalType: table
-    description: Reporters, assignees and comment authors, stored once by name.
+    physicalType: view
+    description: >-
+      Reporters, assignees and comment authors, stored once by username, with their personal data (PII) masked. The table person behind it
+      holds the unmasked data and is not readable with readmodel_reader (only the product's own API reads it, and masks by the Access Policy).
     properties:
-      - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true}
-      - {name: name, logicalType: string, physicalType: varchar(100), required: true, unique: true}
+      - {name: id, logicalType: integer, physicalType: bigint, required: true, primaryKey: true, description: Referenced by ticket.reporter_id, ticket.assignee_id and comment.author_id}
+      - {name: username, logicalType: string, physicalType: varchar(100), required: true, unique: true}
+      - {name: first_name, logicalType: string, physicalType: text, classification: restricted, tags: [pii], description: "Masked: initial and ***", customProperties: [{property: masking, value: initial}]}
+      - {name: last_name, logicalType: string, physicalType: text, classification: restricted, tags: [pii], description: "Masked: initial and ***", customProperties: [{property: masking, value: initial}]}
+      - {name: email, logicalType: string, physicalType: text, classification: restricted, tags: [pii], description: "Masked: first letter, ***, and the domain", customProperties: [{property: masking, value: email}]}
+      - {name: phone, logicalType: string, physicalType: text, classification: restricted, tags: [pii], description: "Always [REDACTED]", customProperties: [{property: masking, value: redacted}]}
   - name: status
     logicalType: object
     physicalType: table

@@ -14,7 +14,7 @@ description:
   usage: Read from the beginning to rebuild the full current state; the last record per key wins.
   limitations: >-
     Delivery is at-least-once and ordered per ticket (the key); duplicates are possible but harmless because
-    every record is a full state. Consumers that need to know what changed must compare consecutive states.
+    every record is a full state. Consumers that need to know what changed must compare consecutive states. The records carry personal data (PII, see the fields tagged pii) unmasked: masking is applied only by the REST and GraphQL ports and the person_masked view of the read model, so only authorized readers of the topic may be given access.
 servers:
   - server: local
     type: kafka
@@ -37,6 +37,28 @@ schema:
       - {name: status, logicalType: string, physicalType: enum, required: true, description: "OPEN, IN_PROGRESS, RESOLVED, CLOSED (default OPEN)"}
       - {name: reporter, logicalType: string, physicalType: string, required: true}
       - {name: assignee, logicalType: string, physicalType: string, required: false}
+      - name: reporterDetails
+        logicalType: object
+        physicalType: record
+        required: false
+        description: "Personal data (PII) of the reporter; reporter is the username"
+        tags: [pii]
+        properties:
+          - {name: firstName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+          - {name: lastName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+          - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: email}]}
+          - {name: phone, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: redacted}]}
+      - name: assigneeDetails
+        logicalType: object
+        physicalType: record
+        required: false
+        description: "Personal data (PII) of the assignee"
+        tags: [pii]
+        properties:
+          - {name: firstName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+          - {name: lastName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+          - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: email}]}
+          - {name: phone, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: redacted}]}
       - {name: requestId, logicalType: string, physicalType: string, required: false, description: "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller. Null for tickets created without a key."}
       - {name: createdAt, logicalType: timestamp, physicalType: long, required: true, description: timestamp-millis}
       - {name: updatedAt, logicalType: timestamp, physicalType: long, required: true, description: "Latest change to the ticket or its newest comment (timestamp-millis)"}
@@ -50,6 +72,17 @@ schema:
           properties:
             - {name: id, logicalType: integer, physicalType: long, required: true}
             - {name: author, logicalType: string, physicalType: string, required: true}
+            - name: authorDetails
+              logicalType: object
+              physicalType: record
+              required: false
+              description: "Personal data (PII) of the author"
+              tags: [pii]
+              properties:
+                - {name: firstName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+                - {name: lastName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
+                - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: email}]}
+                - {name: phone, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: redacted}]}
             - {name: text, logicalType: string, physicalType: string, required: true}
             - {name: createdAt, logicalType: timestamp, physicalType: long, required: true}
 slaProperties:

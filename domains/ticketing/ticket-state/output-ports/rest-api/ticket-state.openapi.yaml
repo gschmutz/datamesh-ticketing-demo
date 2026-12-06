@@ -85,12 +85,24 @@ components:
   schemas:
     Status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]}
     Priority: {type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL]}
+    PersonDetails:
+      type: object
+      nullable: true
+      description: >-
+        Personal data (PII) of a person; null if the legacy system holds none. Each field is, depending on the Access Policy,
+        unmasked, partially masked (first and last name: the initial and ***; email: first letter, *** and the domain) or "[REDACTED]".
+      properties:
+        firstName: {type: string, nullable: true}
+        lastName: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        phone: {type: string, nullable: true}
     Comment:
       type: object
       required: [id, author, text, createdAt]
       properties:
         id: {type: integer, format: int64}
         author: {type: string}
+        authorDetails: {$ref: '#/components/schemas/PersonDetails'}
         text: {type: string}
         createdAt: {type: string, format: date-time}
     Ticket:
@@ -104,6 +116,8 @@ components:
         status: {$ref: '#/components/schemas/Status'}
         reporter: {type: string}
         assignee: {type: string, nullable: true}
+        reporterDetails: {$ref: '#/components/schemas/PersonDetails'}
+        assigneeDetails: {$ref: '#/components/schemas/PersonDetails'}
         requestId:
           type: string
           nullable: true

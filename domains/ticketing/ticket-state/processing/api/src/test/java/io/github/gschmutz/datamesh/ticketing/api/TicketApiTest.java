@@ -50,6 +50,7 @@ class TicketApiTest {
                 List<String> roles = switch (token) {
                     case "valid-token" -> List.of("ticketing-read-all");
                     case "subject-token" -> List.of("ticketing-act-on-behalf");
+                    case "pii-token" -> List.of("ticketing-read-all", "ticketing-read-pii");
                     case "plain-token" -> List.of();
                     default -> throw new BadJwtException("invalid token");
                 };
@@ -100,7 +101,8 @@ class TicketApiTest {
     @Container
     static final GenericContainer<?> OPA = new GenericContainer<>("openpolicyagent/opa:1.22.2")
             .withCopyFileToContainer(MountableFile.forHostPath("../../output-ports/policy/ticket-access.rego"), "/policy/ticket-access.rego")
-            .withCommand("run", "--server", "--addr=:8181", "/policy/ticket-access.rego")
+            .withCopyFileToContainer(MountableFile.forHostPath("../../output-ports/policy/pii-masking.rego"), "/policy/pii-masking.rego")
+            .withCommand("run", "--server", "--addr=:8181", "/policy/ticket-access.rego", "/policy/pii-masking.rego")
             .withExposedPorts(8181).waitingFor(Wait.forHttp("/health").forPort(8181));
 
     @DynamicPropertySource
@@ -117,16 +119,20 @@ class TicketApiTest {
     /** Three tickets: 1 open (alice, no assignee), 2 resolved with two comments (bob, assigned to carol, created by a command), 3 critical. */
     @BeforeAll
     static void data(@Autowired JdbcClient jdbc) {
-        jdbc.sql("INSERT INTO person(name) VALUES ('alice'),('bob'),('carol')").update();
+        jdbc.sql("""
+                INSERT INTO person(username, first_name, last_name, email, phone) VALUES
+                ('alice','Alice','Baumann','alice.baumann@example.com','+41 58 555 10 01'),
+                ('bob','Bob','Fischer','bob.fischer@example.com','+41 58 555 10 02'),
+                ('carol',NULL,NULL,NULL,NULL)""").update();
         jdbc.sql("""
                 INSERT INTO ticket(id,title,description,priority_code,status_code,reporter_id,assignee_id,request_id,created_at,updated_at) VALUES
-                (1,'VPN down',NULL,'HIGH','OPEN',(SELECT id FROM person WHERE name='alice'),NULL,NULL,'2026-12-01T10:00:00Z','2026-12-01T10:00:00Z'),
-                (2,'Printer offline','floor 3','LOW','RESOLVED',(SELECT id FROM person WHERE name='bob'),(SELECT id FROM person WHERE name='carol'),'req-42','2026-12-01T11:00:00Z','2026-12-01T12:00:00Z'),
-                (3,'Disk full','prod','CRITICAL','OPEN',(SELECT id FROM person WHERE name='alice'),NULL,NULL,'2026-12-01T13:00:00Z','2026-12-01T13:00:00Z')""").update();
+                (1,'VPN down',NULL,'HIGH','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,'2026-12-01T10:00:00Z','2026-12-01T10:00:00Z'),
+                (2,'Printer offline','floor 3','LOW','RESOLVED',(SELECT id FROM person WHERE username='bob'),(SELECT id FROM person WHERE username='carol'),'req-42','2026-12-01T11:00:00Z','2026-12-01T12:00:00Z'),
+                (3,'Disk full','prod','CRITICAL','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,'2026-12-01T13:00:00Z','2026-12-01T13:00:00Z')""").update();
         jdbc.sql("""
                 INSERT INTO comment(id,ticket_id,author_id,text,created_at) VALUES
-                (1,2,(SELECT id FROM person WHERE name='carol'),'on it','2026-12-01T11:30:00Z'),
-                (2,2,(SELECT id FROM person WHERE name='bob'),'thanks','2026-12-01T12:00:00Z')""").update();
+                (1,2,(SELECT id FROM person WHERE username='carol'),'on it','2026-12-01T11:30:00Z'),
+                (2,2,(SELECT id FROM person WHERE username='bob'),'thanks','2026-12-01T12:00:00Z')""").update();
     }
 
     private JsonNode get(String url) {
@@ -283,5 +289,47 @@ class TicketApiTest {
         assertThat(graphqlAs("subject-token", null, "{ tickets { id } }").get("data").get("tickets")).isEmpty();
         assertThat(graphqlAs("plain-token", "alice", "{ tickets { id } }").get("errors").get(0).get("extensions").get("classification").asText())
                 .isEqualTo("FORBIDDEN");
+    }
+
+    // ---- PII masking (ADR 0012) ----
+
+    @Test
+    void readAllSeesPersonalDataMasked() {
+        JsonNode t = restAs("valid-token", null, "/api/tickets/2").getBody();
+        // carol has no personal data in the read model
+        assertThat(t.get("assigneeDetails").isNull()).isTrue();
+        JsonNode d = restAs("valid-token", null, "/api/tickets/1").getBody().get("reporterDetails");
+        assertThat(d.get("firstName").asText()).isEqualTo("A***");
+        assertThat(d.get("lastName").asText()).isEqualTo("B***");
+        assertThat(d.get("email").asText()).isEqualTo("a***@example.com");
+        assertThat(d.get("phone").asText()).isEqualTo("[REDACTED]");
+    }
+
+    @Test
+    void aSubjectSeesItsOwnPersonalDataUnmaskedAndOthersMasked() {
+        JsonNode own = restAs("subject-token", "alice", "/api/tickets/1").getBody().get("reporterDetails");
+        assertThat(own.get("email").asText()).isEqualTo("alice.baumann@example.com");
+        assertThat(own.get("phone").asText()).isEqualTo("+41 58 555 10 01");
+        // bob reported ticket 2 and sees alice's data on none; carol (assignee, no PII) sees bob's masked
+        JsonNode other = restAs("subject-token", "carol", "/api/tickets/2").getBody().get("reporterDetails");
+        assertThat(other.get("email").asText()).isEqualTo("b***@example.com");
+        assertThat(other.get("firstName").asText()).isEqualTo("B***");
+    }
+
+    @Test
+    void theReadPiiRoleSeesEverythingUnmasked() {
+        JsonNode d = restAs("pii-token", null, "/api/tickets/2").getBody().get("reporterDetails");
+        assertThat(d.get("email").asText()).isEqualTo("bob.fischer@example.com");
+        assertThat(d.get("lastName").asText()).isEqualTo("Fischer");
+    }
+
+    @Test
+    void graphqlMasksTheSameWay() {
+        JsonNode t = graphqlAs("valid-token", null, "{ ticket(id: 2) { reporterDetails { email phone } comments { authorDetails { email } } } }")
+                .get("data").get("ticket");
+        assertThat(t.get("reporterDetails").get("email").asText()).isEqualTo("b***@example.com");
+        assertThat(t.get("reporterDetails").get("phone").asText()).isEqualTo("[REDACTED]");
+        assertThat(t.get("comments").get(1).get("authorDetails").get("email").asText()).isEqualTo("b***@example.com");
+        assertThat(t.get("comments").get(0).get("authorDetails").isNull()).isTrue();
     }
 }

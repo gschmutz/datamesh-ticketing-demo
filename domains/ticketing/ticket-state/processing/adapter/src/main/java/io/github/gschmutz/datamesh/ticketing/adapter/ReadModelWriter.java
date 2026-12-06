@@ -37,8 +37,9 @@ public class ReadModelWriter {
         if (s == null) return;
         long ticketId = (Long) s.get("id");
 
-        long reporterId = person(str(s.get("reporter")));
-        Long assigneeId = s.get("assignee") == null ? null : person(str(s.get("assignee")));
+        long reporterId = person(str(s.get("reporter")), (GenericRecord) s.get("reporterDetails"));
+        Long assigneeId = s.get("assignee") == null ? null
+                : person(str(s.get("assignee")), (GenericRecord) s.get("assigneeDetails"));
 
         // never let an older replayed state overwrite a newer one
         jdbc.sql("""
@@ -65,7 +66,7 @@ public class ReadModelWriter {
                     INSERT INTO comment(id, ticket_id, author_id, text, created_at)
                     VALUES (:id, :ticket, :author, :text, :createdAt)
                     ON CONFLICT (id) DO NOTHING""")
-                    .param("id", cid).param("ticket", ticketId).param("author", person(str(c.get("author"))))
+                    .param("id", cid).param("ticket", ticketId).param("author", person(str(c.get("author")), (GenericRecord) c.get("authorDetails")))
                     .param("text", str(c.get("text"))).param("createdAt", ts(c.get("createdAt"))).update();
         }
         // keep the comment set identical to the state record
@@ -74,11 +75,17 @@ public class ReadModelWriter {
         log.debug("Read model updated for ticket {}", ticketId);
     }
 
-    private long person(String name) {
+    /** Stores the person by user name together with its personal data (null when the record carries none). */
+    private long person(String username, GenericRecord details) {
         return jdbc.sql("""
-                INSERT INTO person(name) VALUES (:n)
-                ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id""")
-                .param("n", name).query(Long.class).single();
+                INSERT INTO person(username, first_name, last_name, email, phone) VALUES (:u, :f, :l, :e, :p)
+                ON CONFLICT (username) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
+                  email = EXCLUDED.email, phone = EXCLUDED.phone RETURNING id""")
+                .param("u", username)
+                .param("f", details == null ? null : str(details.get("firstName")))
+                .param("l", details == null ? null : str(details.get("lastName")))
+                .param("e", details == null ? null : str(details.get("email")))
+                .param("p", details == null ? null : str(details.get("phone"))).query(Long.class).single();
     }
 
     private static String str(Object o) {

@@ -17,9 +17,15 @@ CREATE TABLE readmodel.priority (
 );
 INSERT INTO readmodel.priority VALUES ('LOW',1),('MEDIUM',2),('HIGH',3),('CRITICAL',4);
 
+-- personal data (PII): first_name, last_name, email, phone. Consumers with the plain reader role see them
+-- only masked, through readmodel.person_masked.
 CREATE TABLE readmodel.person (
-    id   BIGSERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE
+    id         BIGSERIAL PRIMARY KEY,
+    username   VARCHAR(100) NOT NULL UNIQUE,
+    first_name VARCHAR(100),
+    last_name  VARCHAR(100),
+    email      VARCHAR(200),
+    phone      VARCHAR(40)
 );
 
 CREATE TABLE readmodel.ticket (
@@ -50,6 +56,21 @@ GRANT USAGE ON SCHEMA readmodel TO readmodel_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA readmodel TO readmodel_writer;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA readmodel TO readmodel_writer;
 
+-- the same person with its PII masked; the masking shapes match the product API (partial: initial or last digits kept)
+CREATE VIEW readmodel.person_masked AS
+SELECT id, username,
+       left(first_name, 1) || '***'                                AS first_name,
+       left(last_name, 1) || '***'                                 AS last_name,
+       left(email, 1) || '***@' || split_part(email, '@', 2)       AS email,
+       '[REDACTED]'                                                AS phone
+FROM readmodel.person;
+
+-- readmodel_api: used by the product's own REST and GraphQL API, which masks according to the Access Policy;
+-- readmodel_reader: for other consumers (read-only), without access to the PII in readmodel.person
+CREATE ROLE readmodel_api WITH LOGIN PASSWORD 'readmodel_api';
+GRANT USAGE ON SCHEMA readmodel TO readmodel_api;
+GRANT SELECT ON readmodel.status, readmodel.priority, readmodel.person, readmodel.ticket, readmodel.comment TO readmodel_api;
+
 CREATE ROLE readmodel_reader WITH LOGIN PASSWORD 'readmodel_reader';
 GRANT USAGE ON SCHEMA readmodel TO readmodel_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA readmodel TO readmodel_reader;
+GRANT SELECT ON readmodel.status, readmodel.priority, readmodel.ticket, readmodel.comment, readmodel.person_masked TO readmodel_reader;

@@ -8,8 +8,8 @@ spring:
           issuer-uri: ${AUTH_ISSUER_URI:http://keycloak.platysplatform.io:28204/realms/ticketing}
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketing?currentSchema=readmodel}
-    username: ${DB_USER:readmodel_reader}
-    password: ${DB_PASSWORD:readmodel_reader}
+    username: ${DB_USER:readmodel_api}
+    password: ${DB_PASSWORD:readmodel_api}
   graphql:
     path: /graphql
     graphiql:

@@ -65,11 +65,11 @@ public class TicketStateTopology {
         // The legacy tables are normalized and cryptic (tkt, tkt_cmt, usr, numeric codes). The adapter denormalizes
         // them into the TicketState contract: names instead of user ids, enum symbols instead of codes.
 
-        // people, by usr_id -> name
+        // people, by usr_id -> the whole user row (user name and personal data)
         KTable<Long, String> users = builder
                 .stream(props.userTopic(), Consumed.with(Serdes.String(), Serdes.String()))
                 .filter((k, v) -> v != null)
-                .map((k, v) -> KeyValue.pair(parse(v).get("usr_id").asLong(), parse(v).get("usr_nm").asText()))
+                .map((k, v) -> KeyValue.pair(parse(v).get("usr_id").asLong(), v))
                 .toTable(Materialized.with(Serdes.Long(), Serdes.String()));
 
         // ticket table: re-keyed by ticket id (the Debezium key is a JSON envelope)
@@ -81,12 +81,12 @@ public class TicketStateTopology {
 
         // foreign-key joins on the user table: reporter (mandatory) and assignee (optional)
         KTable<Long, String> ticketsWithPeople = tickets
-                .join(users, t -> parse(t).get("rptr_usr_id").asLong(), (t, name) -> with(t, "rptr_nm", name),
+                .join(users, t -> parse(t).get("rptr_usr_id").asLong(), (t, user) -> withUser(t, "rptr", user),
                         Materialized.with(Serdes.Long(), Serdes.String()))
                 .leftJoin(users, t -> {
                     JsonNode a = parse(t).get("asgn_usr_id");
                     return a == null || a.isNull() ? null : a.asLong();
-                }, (t, name) -> name == null ? t : with(t, "asgn_nm", name),
+                }, (t, user) -> user == null ? t : withUser(t, "asgn", user),
                         Materialized.with(Serdes.Long(), Serdes.String()));
 
         // comments by comment id, with the author's name, then aggregated per ticket into {commentId -> comment};
@@ -96,7 +96,7 @@ public class TicketStateTopology {
                 .filter((k, v) -> v != null)
                 .map((k, v) -> KeyValue.pair(parse(v).get("cmt_id").asLong(), v))
                 .toTable(Materialized.with(Serdes.Long(), Serdes.String()))
-                .join(users, c -> parse(c).get("usr_id").asLong(), (c, name) -> with(c, "author_nm", name),
+                .join(users, c -> parse(c).get("usr_id").asLong(), (c, user) -> withUser(c, "author", user),
                         Materialized.with(Serdes.Long(), Serdes.String()));
         KTable<Long, String> comments = commentsWithAuthor
                 .toStream()
@@ -174,6 +174,7 @@ public class TicketStateTopology {
             GenericRecord cr = new GenericData.Record(commentSchema);
             cr.put("id", c.get("cmt_id").asLong());
             cr.put("author", c.get("author_nm").asText());
+            cr.put("authorDetails", details(commentSchema.getField("authorDetails").schema(), c, "author"));
             cr.put("text", c.get("cmt_txt").asText());
             long ts = millis(c.get("crt_ts"));
             cr.put("createdAt", ts);
@@ -189,6 +190,8 @@ public class TicketStateTopology {
         r.put("status", enumSymbol("status", STATUS_BY_CODE[t.get("stat_cd").asInt() - 1]));
         r.put("reporter", t.get("rptr_nm").asText());
         r.put("assignee", nullable(t, "asgn_nm"));
+        r.put("reporterDetails", details(schema.getField("reporterDetails").schema(), t, "rptr"));
+        r.put("assigneeDetails", t.has("asgn_nm") ? details(schema.getField("assigneeDetails").schema(), t, "asgn") : null);
         r.put("requestId", null);
         r.put("createdAt", createdAt);
         r.put("updatedAt", updatedAt);
@@ -196,9 +199,32 @@ public class TicketStateTopology {
         return r;
     }
 
-    /** Returns the JSON with one more field. */
-    private static String with(String json, String field, String value) {
-        return ((ObjectNode) parse(json)).put(field, value).toString();
+    /** Returns the JSON with the user name and the personal data of a user row added, under the given prefix. */
+    private static String withUser(String json, String prefix, String userJson) {
+        JsonNode u = parse(userJson);
+        ObjectNode copy = (ObjectNode) parse(json);
+        copy.put(prefix + "_nm", u.get("usr_nm").asText());
+        for (String[] f : PERSONAL_DATA) copy.set(prefix + "_" + f[0], u.has(f[1]) ? u.get(f[1]) : null);
+        return copy.toString();
+    }
+
+    /** Suffix of the joined fields, legacy column, Avro field of PersonDetails. */
+    private static final String[][] PERSONAL_DATA = {
+            {"fnm", "usr_fnm", "firstName"}, {"lnm", "usr_lnm", "lastName"},
+            {"eml", "usr_eml", "email"}, {"tel", "usr_tel", "phone"}};
+
+    /** The PersonDetails record of a joined person, or null when the legacy system holds no personal data for it. */
+    private static GenericRecord details(Schema union, JsonNode n, String prefix) {
+        Schema detailsSchema = union.getTypes().stream()
+                .filter(x -> x.getType() == Schema.Type.RECORD).findFirst().orElseThrow();
+        GenericRecord d = new GenericData.Record(detailsSchema);
+        boolean any = false;
+        for (String[] f : PERSONAL_DATA) {
+            String v = nullable(n, prefix + "_" + f[0]);
+            d.put(f[2], v);
+            any |= v != null;
+        }
+        return any ? d : null;
     }
 
     private Object enumSymbol(String field, String value) {

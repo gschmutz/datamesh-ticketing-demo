@@ -18,6 +18,10 @@ type Ticket {
   status: Status!
   reporter: String!
   assignee: String
+  "Personal data (PII) of the reporter; masked according to the Access Policy. Null if the legacy system holds none."
+  reporterDetails: PersonDetails
+  "Personal data (PII) of the assignee; masked according to the Access Policy."
+  assigneeDetails: PersonDetails
   "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller."
   requestId: String
   createdAt: String!
@@ -30,8 +34,21 @@ type Ticket {
 type Comment {
   id: ID!
   author: String!
+  "Personal data (PII) of the author; masked according to the Access Policy."
+  authorDetails: PersonDetails
   text: String!
   createdAt: String!
+}
+
+"""
+Personal data of a person. Depending on the Access Policy each field is unmasked, partially masked (first and last
+name: the initial and ***; email: first letter, *** and the domain) or "[REDACTED]".
+"""
+type PersonDetails {
+  firstName: String
+  lastName: String
+  email: String
+  phone: String
 }
 
 input TicketFilter {

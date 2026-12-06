@@ -8,6 +8,10 @@ The traditional ticketing **Legacy System**, a CRUD application with an HTML UI 
 A tracked request or incident recorded in the ticketing **Legacy System**.
 _Avoid_: Issue, case
 
+**Person**:
+Someone who reports, is assigned to or comments on a **Ticket**, known by a username; the legacy system may also hold their first name, last name, email and phone, which are **Personal Data**. A person is not a **Caller**, and a **Subject** is the username of a person.
+_Avoid_: User, customer, account
+
 **Comment**:
 An append-only note added to a **Ticket** by an author.
 _Avoid_: Note, reply

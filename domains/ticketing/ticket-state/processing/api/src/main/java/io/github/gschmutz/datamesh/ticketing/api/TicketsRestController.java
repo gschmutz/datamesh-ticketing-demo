@@ -19,10 +19,12 @@ public class TicketsRestController {
 
     private final TicketReader reader;
     private final AccessPolicy policy;
+    private final PiiMasking masking;
 
-    public TicketsRestController(TicketReader reader, AccessPolicy policy) {
+    public TicketsRestController(TicketReader reader, AccessPolicy policy, PiiMasking masking) {
         this.reader = reader;
         this.policy = policy;
+        this.masking = masking;
     }
 
     @GetMapping
@@ -32,12 +34,12 @@ public class TicketsRestController {
         if (status != null && !TicketReader.STATUSES.contains(status)) {
             throw new IllegalArgumentException("status must be one of " + TicketReader.STATUSES.stream().sorted().toList());
         }
-        return reader.list(new TicketReader.Filter(status, reporter, assignee, requestId), policy.visibility(), limit, offset);
+        return masking.apply(reader.list(new TicketReader.Filter(status, reporter, assignee, requestId), policy.visibility(), limit, offset));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> get(@PathVariable long id) {
-        return policy.readable(reader.find(id)).<ResponseEntity<?>>map(ResponseEntity::ok)
+        return masking.apply(policy.readable(reader.find(id))).<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket " + id + " not found")));
     }
 

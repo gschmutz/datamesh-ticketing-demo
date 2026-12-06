@@ -130,6 +130,10 @@
       {
         "name": "ticketing-act-on-behalf",
         "description": "May name a Subject in X-On-Behalf-Of and then reads the tickets of that Subject"
+      },
+      {
+        "name": "ticketing-read-pii",
+        "description": "Sees the personal data (PII) of every person unmasked; without it personal data is masked. Held by no client by default"
       }
     ]
   },

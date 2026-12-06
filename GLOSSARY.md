@@ -49,8 +49,16 @@ The person a **Caller** acts for, identified only by the name the caller states:
 _Avoid_: User, customer, end user
 
 **Access Policy**:
-The rules that decide which tickets a **Caller**, acting for a **Subject** or not, may read through the REST and GraphQL **Output Ports**; they are kept apart from the application code.
+The rules that decide which tickets a **Caller**, acting for a **Subject** or not, may read through the REST and GraphQL **Output Ports**, and how far the **Personal Data** in them is **Masked**; they are kept apart from the application code.
 _Avoid_: Permissions, ACL, filter
+
+**Personal Data**:
+A field of a **Data Product** that identifies or can identify a person, such as a name, email address or phone number; the **Data Contract** tags it as PII. The **Access Policy** decides who sees it and how much of it.
+_Avoid_: PII field, sensitive data, private data
+
+**Masking**:
+Showing a **Personal Data** field in reduced form (a hint of the value or nothing at all) for a **Caller** that may not see it as it is; the **Access Policy** decides, for each field and person, whether it is shown unmasked, partially masked or redacted.
+_Avoid_: Anonymization, obfuscation, scrambling
 
 **Public Topic**:
 A Kafka topic that is an **Output Port** of a **Data Product**: it has a **Data Contract** and consumers outside the **Domain** may read it. Its name states that it is public, the domain, what the records are about, their kind (state, event, change data capture or command) and the major version of its schema.

@@ -29,7 +29,9 @@ public class TicketReader {
     }
 
     private static final String SELECT = """
-            SELECT t.id, t.title, t.description, t.priority_code, t.status_code, r.name AS reporter, a.name AS assignee,
+            SELECT t.id, t.title, t.description, t.priority_code, t.status_code, r.username AS reporter, a.username AS assignee,
+                   r.first_name AS r_first, r.last_name AS r_last, r.email AS r_email, r.phone AS r_phone,
+                   a.first_name AS a_first, a.last_name AS a_last, a.email AS a_email, a.phone AS a_phone,
                    t.request_id, t.created_at, t.updated_at
             FROM ticket t JOIN person r ON r.id = t.reporter_id LEFT JOIN person a ON a.id = t.assignee_id""";
 
@@ -50,8 +52,8 @@ public class TicketReader {
         int off = offset == null ? 0 : Math.max(0, offset);
         var statement = jdbc.sql(SELECT + "\n" + """
                 WHERE (CAST(:status AS VARCHAR) IS NULL OR t.status_code = :status)
-                  AND (CAST(:reporter AS VARCHAR) IS NULL OR r.name = :reporter)
-                  AND (CAST(:assignee AS VARCHAR) IS NULL OR a.name = :assignee)
+                  AND (CAST(:reporter AS VARCHAR) IS NULL OR r.username = :reporter)
+                  AND (CAST(:assignee AS VARCHAR) IS NULL OR a.username = :assignee)
                   AND (CAST(:requestId AS VARCHAR) IS NULL OR t.request_id = :requestId)
                   AND (""" + visibility.sql() + """
                 )
@@ -67,25 +69,35 @@ public class TicketReader {
         Long[] ids = tickets.stream().map(Ticket::id).toArray(Long[]::new);
         Map<Long, List<Ticket.Comment>> byTicket = new LinkedHashMap<>();
         jdbc.sql("""
-                SELECT c.ticket_id, c.id, p.name, c.text, c.created_at
+                SELECT c.ticket_id, c.id, p.username, p.first_name, p.last_name, p.email, p.phone, c.text, c.created_at
                 FROM comment c JOIN person p ON p.id = c.author_id
                 WHERE c.ticket_id = ANY(CAST(:ids AS BIGINT[])) ORDER BY c.id""")
                 .param("ids", ids)
                 .query((rs, i) -> {
                     byTicket.computeIfAbsent(rs.getLong("ticket_id"), k -> new ArrayList<>())
-                            .add(new Ticket.Comment(rs.getLong("id"), rs.getString("name"), rs.getString("text"), utc(rs, "created_at")));
+                            .add(new Ticket.Comment(rs.getLong("id"), rs.getString("username"),
+                                    details(rs.getString("first_name"), rs.getString("last_name"), rs.getString("email"), rs.getString("phone")),
+                                    rs.getString("text"), utc(rs, "created_at")));
                     return null;
                 }).list();
         return tickets.stream().map(t -> new Ticket(t.id(), t.title(), t.description(), t.priority(), t.status(),
-                t.reporter(), t.assignee(), t.requestId(), t.createdAt(), t.updatedAt(),
+                t.reporter(), t.assignee(), t.reporterDetails(), t.assigneeDetails(), t.requestId(), t.createdAt(), t.updatedAt(),
                 byTicket.getOrDefault(t.id(), List.of()))).toList();
     }
 
     private static Ticket row(ResultSet rs, int i) throws SQLException {
         return new Ticket(rs.getLong("id"), rs.getString("title"), rs.getString("description"),
                 rs.getString("priority_code"), rs.getString("status_code"), rs.getString("reporter"),
-                rs.getString("assignee"), rs.getString("request_id"), utc(rs, "created_at"), utc(rs, "updated_at"),
-                List.of());
+                rs.getString("assignee"),
+                details(rs.getString("r_first"), rs.getString("r_last"), rs.getString("r_email"), rs.getString("r_phone")),
+                details(rs.getString("a_first"), rs.getString("a_last"), rs.getString("a_email"), rs.getString("a_phone")),
+                rs.getString("request_id"), utc(rs, "created_at"), utc(rs, "updated_at"), List.of());
+    }
+
+    /** Null when the read model holds no personal data for the person. */
+    private static Ticket.PersonDetails details(String first, String last, String email, String phone) {
+        return first == null && last == null && email == null && phone == null ? null
+                : new Ticket.PersonDetails(first, last, email, phone);
     }
 
     private static OffsetDateTime utc(ResultSet rs, String column) throws SQLException {
