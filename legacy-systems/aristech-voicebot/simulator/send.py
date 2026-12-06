@@ -15,6 +15,7 @@ import argparse
 import json
 import random
 import time
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -24,6 +25,20 @@ REASONS = [
     ("Rechnung unklar", "Ich verstehe die letzte Rechnung nicht."),
     ("Stoerung melden", "Mein Anschluss funktioniert seit gestern nicht."),
 ]
+
+TOKEN_URL = "http://localhost:28204/realms/ticketing/protocol/openid-connect/token"
+_token = {"value": None, "expires": 0.0}
+
+
+def bearer(client_id, client_secret):
+    """Access token of the front door's caller (OAuth2 client-credentials flow), cached until shortly before it expires."""
+    if _token["value"] is None or time.time() > _token["expires"] - 30:
+        form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": client_id,
+                                       "client_secret": client_secret}).encode()
+        with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=form), timeout=10) as r:
+            body = json.load(r)
+        _token["value"], _token["expires"] = body["access_token"], time.time() + body.get("expires_in", 60)
+    return _token["value"]
 
 
 def post(url, payload):
@@ -45,9 +60,11 @@ def create_ticket(front_door, reason, request):
     """Asks the ticketing front door for a ticket; returns the new ticket id or None."""
     body = {"title": reason, "description": request, "priority": random.choice(["LOW", "MEDIUM", "HIGH"]),
             "reporter": "voicebot"}
-    req = urllib.request.Request(front_door, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json"})
     try:
+        # the voice bot is a caller of the front door and authenticates as its own Keycloak client
+        req = urllib.request.Request(front_door, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json",
+                                              "Authorization": "Bearer " + bearer("voicebot", "voicebot-secret")})
         with urllib.request.urlopen(req, timeout=10) as r:
             request_id = json.load(r)["requestId"]
     except Exception as e:

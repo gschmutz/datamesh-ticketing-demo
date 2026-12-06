@@ -14,20 +14,22 @@ public class TicketsGraphQlController {
     public record TicketFilter(String status, String reporter, String assignee, String requestId) {}
 
     private final TicketReader reader;
+    private final AccessPolicy policy;
 
-    public TicketsGraphQlController(TicketReader reader) {
+    public TicketsGraphQlController(TicketReader reader, AccessPolicy policy) {
         this.reader = reader;
+        this.policy = policy;
     }
 
     @QueryMapping
     public Ticket ticket(@Argument long id) {
-        return reader.find(id).orElse(null);
+        return policy.readable(reader.find(id)).orElse(null);
     }
 
     @QueryMapping
     public List<Ticket> tickets(@Argument TicketFilter filter, @Argument Integer limit, @Argument Integer offset) {
         var f = filter == null ? TicketReader.Filter.NONE
                 : new TicketReader.Filter(filter.status(), filter.reporter(), filter.assignee(), filter.requestId());
-        return reader.list(f, limit, offset);
+        return reader.list(f, policy.visibility(), limit, offset);
     }
 }

@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TicketsRestController {
 
     private final TicketReader reader;
+    private final AccessPolicy policy;
 
-    public TicketsRestController(TicketReader reader) {
+    public TicketsRestController(TicketReader reader, AccessPolicy policy) {
         this.reader = reader;
+        this.policy = policy;
     }
 
     @GetMapping
@@ -30,13 +32,23 @@ public class TicketsRestController {
         if (status != null && !TicketReader.STATUSES.contains(status)) {
             throw new IllegalArgumentException("status must be one of " + TicketReader.STATUSES.stream().sorted().toList());
         }
-        return reader.list(new TicketReader.Filter(status, reporter, assignee, requestId), limit, offset);
+        return reader.list(new TicketReader.Filter(status, reporter, assignee, requestId), policy.visibility(), limit, offset);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> get(@PathVariable long id) {
-        return reader.find(id).<ResponseEntity<?>>map(ResponseEntity::ok)
+        return policy.readable(reader.find(id)).<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ticket " + id + " not found")));
+    }
+
+    @ExceptionHandler(AccessPolicy.SubjectRefusedException.class)
+    ResponseEntity<Map<String, String>> forbidden(AccessPolicy.SubjectRefusedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(AccessPolicy.PolicyUnavailableException.class)
+    ResponseEntity<Map<String, String>> policyUnavailable(AccessPolicy.PolicyUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "The access policy cannot be evaluated, no tickets are returned"));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

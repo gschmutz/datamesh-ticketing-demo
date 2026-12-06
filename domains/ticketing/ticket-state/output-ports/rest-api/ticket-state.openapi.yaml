@@ -5,7 +5,13 @@ info:
   description: >-
     Output port ticket-state-rest of the ticket-state data product: read-only access to the latest state of every
     ticket. The shape is the product's own (one denormalized ticket with its comments), the same as the Kafka record.
-    Eventually consistent with the legacy ticketing system. No authentication (demo).
+    Eventually consistent with the legacy ticketing system.
+    Every operation requires an OAuth2 access token (client-credentials flow, realm ticketing in Keycloak,
+    audience ticketing), sent as Authorization: Bearer <token>.
+    Which tickets a caller sees is decided by the Access Policy (policy/ticket-access.rego, Open Policy Agent):
+    a caller with the role ticketing-read-all sees every ticket; a caller with the role ticketing-act-on-behalf names
+    the person it acts for in the header X-On-Behalf-Of and sees the tickets that person reported or is assigned to.
+    Anyone else sees none. A ticket the caller may not see is answered 404 (and left out of lists).
 servers:
   - url: http://localhost:28802
 paths:
@@ -14,6 +20,7 @@ paths:
       operationId: listTickets
       summary: List tickets, newest first
       parameters:
+        - {$ref: '#/components/parameters/OnBehalfOf'}
         - {name: status, in: query, schema: {$ref: '#/components/schemas/Status'}}
         - {name: reporter, in: query, schema: {type: string}}
         - {name: assignee, in: query, schema: {type: string}}
@@ -24,6 +31,8 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
         - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
       responses:
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '200':
           description: Tickets, possibly empty.
           content:
@@ -35,15 +44,35 @@ paths:
       operationId: getTicket
       summary: One ticket with its comments
       parameters:
+        - {$ref: '#/components/parameters/OnBehalfOf'}
         - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
       responses:
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '200':
           description: The ticket.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Ticket'}
         '404': {$ref: '#/components/responses/Error'}
+security:
+  - ticketing-oauth2: []
 components:
+  securitySchemes:
+    ticketing-oauth2:
+      type: oauth2
+      description: Client-credentials flow; the token must carry the audience ticketing.
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:28204/realms/ticketing/protocol/openid-connect/token
+          scopes: {}
+  parameters:
+    OnBehalfOf:
+      name: X-On-Behalf-Of
+      in: header
+      required: false
+      description: The person the caller acts for (the Subject). Only for callers with the role ticketing-act-on-behalf, else 403.
+      schema: {type: string}
   responses:
     Error:
       description: Error.

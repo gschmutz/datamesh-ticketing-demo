@@ -7,15 +7,27 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
@@ -23,7 +35,60 @@ import org.testcontainers.utility.MountableFile;
 /** Both output ports against a real PostgreSQL that is initialised with the read model's own DDL script. */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TicketApiTest.TestTokens.class)
 class TicketApiTest {
+
+    /**
+     * Stands in for Keycloak. "valid-token" is a caller with the role ticketing-read-all, "subject-token" one with
+     * ticketing-act-on-behalf, "plain-token" one without roles; everything else is rejected.
+     */
+    @TestConfiguration
+    static class TestTokens {
+        @Bean @Primary
+        JwtDecoder testJwtDecoder() {
+            return token -> {
+                List<String> roles = switch (token) {
+                    case "valid-token" -> List.of("ticketing-read-all");
+                    case "subject-token" -> List.of("ticketing-act-on-behalf");
+                    case "plain-token" -> List.of();
+                    default -> throw new BadJwtException("invalid token");
+                };
+                return Jwt.withTokenValue(token).header("alg", "none").subject("test").audience(List.of("ticketing"))
+                        .claim("azp", "test-client").claim("realm_access", Map.of("roles", roles)).build();
+            };
+        }
+    }
+
+    @LocalServerPort int port;
+
+    @BeforeEach
+    void authenticate() {
+        http.getRestTemplate().getInterceptors().clear();
+        http.getRestTemplate().getInterceptors().add((request, body, execution) -> {
+            request.getHeaders().setBearerAuth("valid-token");
+            return execution.execute(request, body);
+        });
+    }
+
+    @Test
+    void requestsWithoutAValidTokenAreRefused() {
+        var anonymous = new TestRestTemplate();
+        String base = "http://localhost:" + port;
+        assertThat(anonymous.getForEntity(base + "/api/tickets", String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(anonymous.postForEntity(base + "/graphql", Map.of("query", "{ tickets { id } }"), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        var headers = new HttpHeaders();
+        headers.setBearerAuth("forged");
+        assertThat(anonymous.exchange(base + "/api/tickets", org.springframework.http.HttpMethod.GET,
+                new org.springframework.http.HttpEntity<>(headers), String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void theOpenApiDocumentIsPublic() {
+        var anonymous = new TestRestTemplate();
+        assertThat(anonymous.getForEntity("http://localhost:" + port + "/ticket-state.openapi.yaml", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
 
     @Container
     static final PostgreSQLContainer<?> DB = new PostgreSQLContainer<>("postgres:18")
@@ -31,8 +96,16 @@ class TicketApiTest {
             .withCopyFileToContainer(MountableFile.forHostPath("../../output-ports/postgres/30_ticket-state-readmodel.sql"),
                     "/docker-entrypoint-initdb.d/30_ticket-state-readmodel.sql");
 
+    /** The real Access Policy file, evaluated by a real OPA. */
+    @Container
+    static final GenericContainer<?> OPA = new GenericContainer<>("openpolicyagent/opa:1.22.2")
+            .withCopyFileToContainer(MountableFile.forHostPath("../../output-ports/policy/ticket-access.rego"), "/policy/ticket-access.rego")
+            .withCommand("run", "--server", "--addr=:8181", "/policy/ticket-access.rego")
+            .withExposedPorts(8181).waitingFor(Wait.forHttp("/health").forPort(8181));
+
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
+        r.add("opa.url", () -> "http://" + OPA.getHost() + ":" + OPA.getMappedPort(8181));
         r.add("spring.datasource.url", () -> DB.getJdbcUrl() + "&currentSchema=readmodel");
         r.add("spring.datasource.username", DB::getUsername);
         r.add("spring.datasource.password", DB::getPassword);
@@ -138,5 +211,77 @@ class TicketApiTest {
     void graphqlUnknownTicketIsNullAndThereAreNoMutations() {
         assertThat(graphql("{ ticket(id: 99) { id } }").get("data").get("ticket").isNull()).isTrue();
         assertThat(graphql("mutation { x }").has("errors")).isTrue();
+    }
+
+    // ---- Access Policy (ADR 0010) ----
+
+    private org.springframework.http.ResponseEntity<JsonNode> restAs(String token, String subject, String url) {
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        if (subject != null) headers.set(AccessPolicy.SUBJECT_HEADER, subject);
+        return new TestRestTemplate().exchange("http://localhost:" + port + url, org.springframework.http.HttpMethod.GET,
+                new org.springframework.http.HttpEntity<>(headers), JsonNode.class);
+    }
+
+    private JsonNode graphqlAs(String token, String subject, String query) {
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        if (subject != null) headers.set(AccessPolicy.SUBJECT_HEADER, subject);
+        return new TestRestTemplate().postForObject("http://localhost:" + port + "/graphql",
+                new org.springframework.http.HttpEntity<>(Map.of("query", query), headers), JsonNode.class);
+    }
+
+    private static List<Long> ids(JsonNode tickets) {
+        var ids = new java.util.ArrayList<Long>();
+        tickets.forEach(t -> ids.add(t.get("id").asLong()));
+        return ids;
+    }
+
+    @Test
+    void aSubjectSeesTheTicketsItReportedOrIsAssignedTo() {
+        assertThat(ids(restAs("subject-token", "ALICE", "/api/tickets").getBody())).containsExactly(3L, 1L);
+        assertThat(ids(restAs("subject-token", "bob", "/api/tickets").getBody())).containsExactly(2L);
+        assertThat(ids(restAs("subject-token", "carol", "/api/tickets").getBody())).containsExactly(2L);
+        assertThat(restAs("subject-token", "nobody", "/api/tickets").getBody()).isEmpty();
+    }
+
+    @Test
+    void pagingAndFiltersApplyAfterTheAccessPolicy() {
+        assertThat(ids(restAs("subject-token", "alice", "/api/tickets?limit=1&offset=1").getBody())).containsExactly(1L);
+        assertThat(restAs("subject-token", "alice", "/api/tickets?reporter=bob").getBody()).isEmpty();
+        assertThat(ids(restAs("subject-token", "alice", "/api/tickets?status=OPEN").getBody())).containsExactly(3L, 1L);
+    }
+
+    @Test
+    void aTicketOfSomeoneElseIsNotFound() {
+        assertThat(restAs("subject-token", "alice", "/api/tickets/1").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(restAs("subject-token", "alice", "/api/tickets/2").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restAs("subject-token", "carol", "/api/tickets/2").getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void withoutASubjectOnlyReadAllSeesTickets() {
+        assertThat(restAs("subject-token", null, "/api/tickets").getBody()).isEmpty();
+        assertThat(restAs("subject-token", "  ", "/api/tickets").getBody()).isEmpty();
+        assertThat(restAs("subject-token", null, "/api/tickets/1").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restAs("plain-token", null, "/api/tickets").getBody()).isEmpty();
+        assertThat(ids(restAs("valid-token", null, "/api/tickets").getBody())).containsExactly(3L, 2L, 1L);
+    }
+
+    @Test
+    void aCallerWithoutTheRoleMayNotNameASubject() {
+        assertThat(restAs("plain-token", "alice", "/api/tickets").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(restAs("plain-token", "alice", "/api/tickets/1").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(restAs("valid-token", "alice", "/api/tickets").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void graphqlFollowsTheSamePolicy() {
+        assertThat(graphqlAs("subject-token", "alice", "{ tickets { id } }").get("data").get("tickets")).hasSize(2);
+        assertThat(graphqlAs("subject-token", "alice", "{ ticket(id: 2) { id } }").get("data").get("ticket").isNull()).isTrue();
+        assertThat(graphqlAs("subject-token", "carol", "{ ticket(id: 2) { id } }").get("data").get("ticket").get("id").asLong()).isEqualTo(2);
+        assertThat(graphqlAs("subject-token", null, "{ tickets { id } }").get("data").get("tickets")).isEmpty();
+        assertThat(graphqlAs("plain-token", "alice", "{ tickets { id } }").get("errors").get(0).get("extensions").get("classification").asText())
+                .isEqualTo("FORBIDDEN");
     }
 }

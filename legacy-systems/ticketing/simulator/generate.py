@@ -18,6 +18,7 @@ import random
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -32,6 +33,20 @@ COMMENTS = [
     "Looking into it.", "Could you send a screenshot?", "Reproduced the problem on my side.",
     "Waiting for a reply from the vendor.", "Applied a workaround, please verify.", "Fixed on the server side.",
 ]
+
+TOKEN_URL = "http://localhost:28204/realms/ticketing/protocol/openid-connect/token"
+_token = {"value": None, "expires": 0.0}
+
+
+def bearer(client_id, client_secret):
+    """Access token of the front door's caller (OAuth2 client-credentials flow), cached until shortly before it expires."""
+    if _token["value"] is None or time.time() > _token["expires"] - 30:
+        form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": client_id,
+                                       "client_secret": client_secret}).encode()
+        with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=form), timeout=10) as r:
+            body = json.load(r)
+        _token["value"], _token["expires"] = body["access_token"], time.time() + body.get("expires_in", 60)
+    return _token["value"]
 
 
 class Api:
@@ -63,7 +78,8 @@ def creator(api, front_door, rate_per_min, speed, stop):
                 "priority": random.choice(["LOW", "MEDIUM", "MEDIUM", "HIGH", "CRITICAL"]), "reporter": reporter}
         if voicebot:
             req = urllib.request.Request(front_door, data=json.dumps(body).encode(), method="POST",
-                                         headers={"Content-Type": "application/json"})
+                                         headers={"Content-Type": "application/json",
+                                                  "Authorization": "Bearer " + bearer("voicebot", "voicebot-secret")})
             try:
                 with urllib.request.urlopen(req, timeout=10) as r:
                     print(f"[creator] {r.status} command accepted, requestId {json.load(r)['requestId']} by {reporter}")

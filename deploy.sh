@@ -11,7 +11,7 @@ CONNECT_URL=http://localhost:8083
 SR_URL=http://localhost:8081
 
 # ---- 0. generate the Platys stack from config.yml if it does not exist yet (fresh clone) ----
-if [ ! -f "${DATAPLATFORM_HOME}/docker-compose.yml" ]; then
+if [ ! -f "${DATAPLATFORM_HOME}/docker-compose.yml" ] || [ "${DATAPLATFORM_HOME}/config.yml" -nt "${DATAPLATFORM_HOME}/docker-compose.yml" ]; then
   echo ">> Generating the Platys stack (platys gen)"
   (cd "${DATAPLATFORM_HOME}" && platys gen)
 fi
@@ -48,6 +48,18 @@ for d in domains/*/; do
   rsync -am --delete --exclude=target --exclude=processing --exclude=handler --exclude=tests \
     --exclude=__pycache__ "${d}" "${DATAPLATFORM_HOME}/artefacts/$(basename "${d}")/"
 done
+
+# Access Policy (Rego) of the output ports: tested first, then loaded by the platform's OPA (it watches the folder)
+POLICY_SRC=$(find domains -path '*/output-ports/policy' -type d)
+for d in ${POLICY_SRC}; do
+  docker run --rm -v "${ROOT}/${d}:/policy:ro" openpolicyagent/opa:latest test /policy
+done
+mkdir -p "${DATAPLATFORM_HOME}/security/opa/policies"
+find ${POLICY_SRC} -name '*.rego' ! -name '*_test.rego' -exec cp {} "${DATAPLATFORM_HOME}/security/opa/policies/" \;
+
+# Keycloak: the realm of the ticketing domain (clients of the callers) is imported on first start
+mkdir -p "${DATAPLATFORM_HOME}/security/keycloak/realm"
+cp deploy/keycloak/*.json "${DATAPLATFORM_HOME}/security/keycloak/realm/"
 
 # Redpanda Connect: shared config from deploy/, one stream per *.stream.yaml (input ports, front door)
 RPC="${DATAPLATFORM_HOME}/custom-conf/redpanda-connect"
@@ -107,13 +119,17 @@ fi
 cat <<MSG
 
 Ticketing demo is up:
+  Keycloak         http://localhost:28204      (admin / abc123!, realm "ticketing")
+  Token for callers  curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect/token \\
+                       -d grant_type=client_credentials -d client_id=demo-client -d client_secret=demo-client-secret
+  (the front door, the product APIs and the MCP server need "Authorization: Bearer <access_token>")
   Legacy UI        http://localhost:28800
   Legacy REST API  http://localhost:28800/api/tickets
-  MCP server       http://localhost:28801/mcp   (Streamable HTTP, no authentication)
+  MCP server       http://localhost:28801/mcp   (Streamable HTTP, bearer token required)
   Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
   Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
-  Create-ticket front door  POST http://localhost:28740/create-ticket   (-> create-ticket-command, no authentication)
+  Create-ticket front door  POST http://localhost:28740/create-ticket   (-> create-ticket-command, bearer token required)
   AKHQ             http://localhost:28107      (user: admin / password: abc123!)
   Data Contract Mgr http://localhost:28382     (sign up on first visit)
   Kafka Connect UI http://localhost:28103

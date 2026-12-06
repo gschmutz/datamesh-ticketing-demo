@@ -1,6 +1,11 @@
 server:
   port: 8080
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${AUTH_ISSUER_URI:http://keycloak.platysplatform.io:28204/realms/ticketing}
   ai:
     mcp:
       server:
@@ -16,3 +21,8 @@ front-door:
   url: ${FRONT_DOOR_URL:http://localhost:28740}
 legacy:
   url: ${LEGACY_URL:http://localhost:28800}
+auth:
+  # the MCP server's own identity towards the product API and the front door (client-credentials flow)
+  token-url: ${AUTH_TOKEN_URL:http://localhost:28204/realms/ticketing/protocol/openid-connect/token}
+  client-id: ${AUTH_CLIENT_ID:mcp-server}
+  client-secret: ${AUTH_CLIENT_SECRET:mcp-server-secret}

@@ -44,20 +44,22 @@ public class TicketReader {
                 .stream().findFirst();
     }
 
-    /** Newest first. limit is clamped to 1..MAX_LIMIT, offset to >= 0. */
-    public List<Ticket> list(Filter f, Integer limit, Integer offset) {
+    /** Newest first, only what the visibility condition (Access Policy) lets through. limit is clamped to 1..MAX_LIMIT, offset to >= 0. */
+    public List<Ticket> list(Filter f, Visibility visibility, Integer limit, Integer offset) {
         int lim = limit == null ? 50 : Math.max(1, Math.min(limit, MAX_LIMIT));
         int off = offset == null ? 0 : Math.max(0, offset);
-        var rows = jdbc.sql(SELECT + "\n" + """
+        var statement = jdbc.sql(SELECT + "\n" + """
                 WHERE (CAST(:status AS VARCHAR) IS NULL OR t.status_code = :status)
                   AND (CAST(:reporter AS VARCHAR) IS NULL OR r.name = :reporter)
                   AND (CAST(:assignee AS VARCHAR) IS NULL OR a.name = :assignee)
                   AND (CAST(:requestId AS VARCHAR) IS NULL OR t.request_id = :requestId)
+                  AND (""" + visibility.sql() + """
+                )
                 ORDER BY t.id DESC LIMIT :limit OFFSET :offset""")
                 .param("status", f.status()).param("reporter", f.reporter()).param("assignee", f.assignee())
-                .param("requestId", f.requestId()).param("limit", lim).param("offset", off)
-                .query(TicketReader::row).list();
-        return withComments(rows);
+                .param("requestId", f.requestId()).param("limit", lim).param("offset", off);
+        for (var p : visibility.params().entrySet()) statement = statement.param(p.getKey(), p.getValue());
+        return withComments(statement.query(TicketReader::row).list());
     }
 
     private List<Ticket> withComments(List<Ticket> tickets) {

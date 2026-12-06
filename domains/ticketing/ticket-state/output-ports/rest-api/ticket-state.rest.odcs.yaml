@@ -14,13 +14,32 @@ description:
   usage: GET /api/tickets (filters status, reporter, assignee, requestId; limit and offset) and GET /api/tickets/{id}; JSON.
   limitations: >-
     Read-only and eventually consistent with the legacy ticketing system (the data is served from the read model, which
-    lags the source by a few seconds). Results are paged, at most 200 tickets per request. No authentication (demo).
+    lags the source by a few seconds). Results are paged, at most 200 tickets per request. Every request needs an OAuth2 access token (client-credentials flow, see roles). A ticket of another Subject is answered like a ticket that does not exist (404 for GET by id, left out of lists); naming a Subject without the role ticketing-act-on-behalf is answered 403; if the policy cannot be evaluated the answer is 503. The person is named in the request header X-On-Behalf-Of.
 servers:
   - server: local
     type: api
     location: http://localhost:28802/api/tickets
     description: >-
       Read-only REST API over the read model; defined by ticket-state.openapi.yaml in this folder.
+roles:
+  - role: ticketing-consumer
+    access: read
+    description: >-
+      A caller (OAuth2 client of the Keycloak realm ticketing) that presents an access token with the audience ticketing:
+      token endpoint http://localhost:28204/realms/ticketing/protocol/openid-connect/token, grant_type client_credentials.
+      Clients are requested from the ticketing domain; the demo ships demo-client and mcp-server.
+  - role: ticketing-read-all
+    access: read
+    description: >-
+      Realm role of a caller (service account in the Keycloak realm ticketing) that sees every ticket. The demo gives it to demo-client.
+  - role: ticketing-act-on-behalf
+    access: read
+    description: >-
+      Realm role of a caller that may name a Subject, the person it acts for, in the request header X-On-Behalf-Of and then sees only the tickets
+      that person reported or is assigned to (names compared case-insensitively). A caller without this role that sends the header gets 403;
+      without the header and without ticketing-read-all a caller sees no tickets. The demo gives it to mcp-server. The rules are the Access Policy
+      policy/ticket-access.rego, evaluated by Open Policy Agent (ADR 0010).
+
 schema:
   - name: Ticket
     logicalType: object

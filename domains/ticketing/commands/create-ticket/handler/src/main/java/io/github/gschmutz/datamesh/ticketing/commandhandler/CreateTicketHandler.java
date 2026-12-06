@@ -67,6 +67,10 @@ public class CreateTicketHandler {
             log.warn("Skipping record at offset {}: {}", record.offset(), cmd == null ? "no value" : "no requestId header");
             return;
         }
+        Header by = record.headers().lastHeader("requestedBy");   // the authenticated caller, set by the front door
+        if (by != null) {
+            log.info("Command {} requested by {}", new String(h.value(), StandardCharsets.UTF_8), new String(by.value(), StandardCharsets.UTF_8));
+        }
         handle(new String(h.value(), StandardCharsets.UTF_8), cmd);
     }
 

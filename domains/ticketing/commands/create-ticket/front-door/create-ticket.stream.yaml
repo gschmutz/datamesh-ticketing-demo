@@ -2,7 +2,9 @@
 # POST /create-ticket with a JSON ticket -> the request is validated, given a request id, Avro-encoded
 # against the registered schema create-ticket-command-value and written to the command topic.
 # Answers 202 {"requestId": "..."} as soon as Kafka has the command (the ticket does not exist yet),
-# or 400 {"error": "..."} for an invalid request. No authentication (demo).
+# or 400 {"error": "..."} for an invalid request, or 401 when the request carries no valid bearer token.
+# Callers authenticate with an OAuth2 access token (client-credentials flow, realm "ticketing" in Keycloak). The token is checked
+# by introspection; the caller's client id travels on the command as the Kafka header requestedBy.
 input:
   http_server:
     address: 0.0.0.0:28740
@@ -16,6 +18,29 @@ input:
 pipeline:
   processors:
     - try:
+        # authentication: the bearer token must be active in Keycloak and issued for the ticketing audience
+        - branch:
+            request_map: |
+              let h = meta("Authorization").or("")
+              root = if !$h.lowercase().has_prefix("bearer ") { throw("unauthorized: bearer token required") }
+              root = "token=" + $h.slice(7).trim().escape_url_query()
+            processors:
+              - http:
+                  url: http://keycloak.platysplatform.io:28204/realms/ticketing/protocol/openid-connect/token/introspect
+                  verb: POST
+                  headers:
+                    Content-Type: application/x-www-form-urlencoded
+                  basic_auth:
+                    enabled: true
+                    username: ticketing
+                    password: ticketing-secret
+                  timeout: 5s
+            result_map: |
+              root = if this.active != true || !this.aud.or([]).contains("ticketing") { throw("unauthorized: token is not valid") }
+              meta requestedBy = this.client_id
+        - mapping: |
+            meta authenticated = "true"
+            root = content()
         - mapping: |
             meta requestId = uuid_v4()
             let c = content().parse_json().catch(null)
@@ -38,13 +63,17 @@ pipeline:
             avro_raw_json: true
     - catch:
         - mapping: |
-            meta http_status = "400"
-            root = {"error": error().re_replace_all("^failed assignment \\(line \\d+\\): ", "")}
+            meta http_status = if meta("authenticated").or("") == "true" { "400" } else { "401" }
+            root = if meta("authenticated").or("") == "true" {
+              {"error": error().re_replace_all("^failed assignment \\(line \\d+\\): ", "")}
+            } else {
+              {"error": "a valid bearer token is required"}
+            }
 
 output:
   switch:
     cases:
-      - check: 'meta("http_status").or("") == "400"'
+      - check: 'meta("http_status").or("") != ""'
         output:
           sync_response: {}
       - output:
@@ -56,7 +85,7 @@ output:
                   topic: create-ticket-command
                   key: '${! meta("requestId") }'
                   metadata:
-                    include_patterns: ["^requestId$"]
+                    include_patterns: ["^(requestId|requestedBy)$"]
               - sync_response: {}
                 processors:
                   - mapping: |

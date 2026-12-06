@@ -35,9 +35,17 @@ services:
       PRODUCT_API_URL: http://ticket-state-api:8080
       FRONT_DOOR_URL: http://redpanda-connect:28740
       LEGACY_URL: http://legacy-app:8080
+      AUTH_ISSUER_URI: http://keycloak.platysplatform.io:28204/realms/ticketing
+      AUTH_TOKEN_URL: http://keycloak:28204/realms/ticketing/protocol/openid-connect/token
+      AUTH_CLIENT_ID: mcp-server
+      AUTH_CLIENT_SECRET: mcp-server-secret
     depends_on:
-      - legacy-app
-      - ticket-state-api
+      keycloak:
+        condition: service_healthy
+      legacy-app:
+        condition: service_started
+      ticket-state-api:
+        condition: service_started
     restart: unless-stopped
 
   ticket-state-api:
@@ -55,9 +63,15 @@ services:
       DB_URL: jdbc:postgresql://postgresql:5432/ticketing?currentSchema=readmodel
       DB_USER: readmodel_reader
       DB_PASSWORD: readmodel_reader
+      AUTH_ISSUER_URI: http://keycloak.platysplatform.io:28204/realms/ticketing
+      OPA_URL: http://opa:8181
     depends_on:
       postgresql:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      opa:
+        condition: service_started
     restart: unless-stopped
 
   ticketing-adapter:

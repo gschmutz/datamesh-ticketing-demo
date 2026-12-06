@@ -3,18 +3,35 @@
 
 createTicket goes through the front door (answers a requestId), listTickets/getTicket read the ticket-state data
 product's REST API, addComment/updateTicket still call the legacy application.
+The connection acts for a person (header X-On-Behalf-Of, ADR 0010): the person is the reporter of what createTicket
+makes and listTickets/getTicket return only that person's tickets.
 """
 import json
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28801/mcp"
+TOKEN_URL = "http://localhost:28204/realms/ticketing/protocol/openid-connect/token"
 session = None
 next_id = 0
+SUBJECT = "e2e"
 
 
-def rpc(method, params=None, notify=False):
+def token():
+    """Access token of the caller demo-client (OAuth2 client-credentials flow)."""
+    form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": "demo-client",
+                                   "client_secret": "demo-client-secret"}).encode()
+    with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=form), timeout=10) as r:
+        return json.load(r)["access_token"]
+
+
+BEARER = token()
+
+
+def rpc(method, params=None, notify=False, subject=None):
     global session, next_id
     body = {"jsonrpc": "2.0", "method": method}
     if params is not None:
@@ -22,7 +39,8 @@ def rpc(method, params=None, notify=False):
     if not notify:
         next_id += 1
         body["id"] = next_id
-    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+               "Authorization": "Bearer " + BEARER, "X-On-Behalf-Of": SUBJECT if subject is None else subject}
     if session:
         headers["Mcp-Session-Id"] = session
     req = urllib.request.Request(URL, data=json.dumps(body).encode(), headers=headers, method="POST")
@@ -37,12 +55,19 @@ def rpc(method, params=None, notify=False):
     return msg["result"]
 
 
-def call(tool, **args):
-    res = rpc("tools/call", {"name": tool, "arguments": args})
+def call(tool, _subject=None, **args):
+    res = rpc("tools/call", {"name": tool, "arguments": args}, subject=_subject)
     assert not res.get("isError"), res
     text = res["content"][0]["text"]
     return json.loads(text)
 
+
+try:
+    urllib.request.urlopen(urllib.request.Request(URL, data=b"{}", headers={"Content-Type": "application/json"}, method="POST"), timeout=10)
+    raise AssertionError("the MCP endpoint answered without a token")
+except urllib.error.HTTPError as e:
+    assert e.code == 401, e.code
+print("OK  the MCP endpoint refuses requests without a token (401)")
 
 rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
                    "clientInfo": {"name": "e2e", "version": "1"}})
@@ -52,7 +77,7 @@ assert tools == ["addComment", "createTicket", "getTicket", "listTickets", "upda
 print("OK  tools:", ", ".join(tools))
 
 title = f"e2e-mcp-{int(time.time())}"
-created = call("createTicket", title=title, description="via mcp", priority="HIGH", reporter="e2e")
+created = call("createTicket", title=title, description="via mcp", priority="HIGH", reporter="somebody-else")
 rid = created["requestId"]
 print("OK  createTicket answered a requestId:", rid)
 
@@ -65,11 +90,16 @@ for _ in range(40):
     time.sleep(2)
 assert ticket, f"no ticket with requestId {rid} through listTickets"
 assert ticket["title"] == title and ticket["status"] == "OPEN" and ticket["priority"] == "HIGH", ticket
+assert ticket["reporter"] == SUBJECT, f"reporter should be forced to the subject: {ticket}"
 print("OK  listTickets(requestId) found it through the data product, id", ticket["id"])
 
 got = call("getTicket", id=ticket["id"])
 assert got["id"] == ticket["id"] and got["comments"] == [], got
 print("OK  getTicket reads it from the data product")
+
+assert call("listTickets", _subject="somebody-else", requestId=rid) == [], "another person must not see the ticket"
+assert call("listTickets", _subject="", requestId=rid) == [], "a connection without a person must see nothing"
+print("OK  another person, or no person, does not see the ticket (access policy)")
 
 call("addComment", id=ticket["id"], author="e2e-bot", text="hello from mcp")
 upd = call("updateTicket", id=ticket["id"], status="IN_PROGRESS", assignee="e2e-bot")

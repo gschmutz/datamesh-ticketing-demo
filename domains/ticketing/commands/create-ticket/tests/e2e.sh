@@ -7,6 +7,12 @@
 # 3. a command the legacy system refuses (blank title, which bypasses the front door because it is written
 #    straight to Kafka) is published on create-ticket-rejected.
 set -euo pipefail
+
+# every call needs an access token of a caller (OAuth2 client-credentials flow, realm "ticketing")
+TOKEN=$(curl -fsS -X POST "${TOKEN_URL:-http://localhost:28204/realms/ticketing/protocol/openid-connect/token}" \
+  -d grant_type=client_credentials -d client_id=demo-client -d client_secret=demo-client-secret \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+AUTH=(-H "Authorization: Bearer $TOKEN")
 FRONT_DOOR=${FRONT_DOOR:-http://localhost:28740/create-ticket}
 SCHEMA="$(cd "$(dirname "$0")/../schemas" && pwd)/create-ticket-command.avsc"
 TITLE="e2e-cmd-$(date +%s)"
@@ -17,7 +23,7 @@ consume() { # topic
 }
 
 # --- 1. happy path
-RESP=$(curl -sS -w '\n%{http_code}' -X POST "$FRONT_DOOR" -H 'Content-Type: application/json' \
+RESP=$(curl -sS -w '\n%{http_code}' -X POST "$FRONT_DOOR" "${AUTH[@]}" -H 'Content-Type: application/json' \
   -d "{\"title\":\"$TITLE\",\"description\":\"via front door\",\"priority\":\"HIGH\",\"reporter\":\"e2e\"}")
 CODE=${RESP##*$'\n'}; BODY=${RESP%$'\n'*}
 [ "$CODE" = "202" ] || { echo "FAIL: front door answered $CODE: $BODY"; exit 1; }
@@ -45,10 +51,17 @@ N=$(docker exec postgresql psql -U readmodel_reader -d ticketing -tA -c "select 
 [ "$N" = "1" ] || { echo "FAIL: expected one ticket titled $TITLE, found $N"; exit 1; }
 
 # --- 2. invalid command
-CODE=$(curl -sS -o /tmp/e2e-cmd-400.json -w '%{http_code}' -X POST "$FRONT_DOOR" -H 'Content-Type: application/json' \
+CODE=$(curl -sS -o /tmp/e2e-cmd-400.json -w '%{http_code}' -X POST "$FRONT_DOOR" "${AUTH[@]}" -H 'Content-Type: application/json' \
   -d '{"description":"no title","reporter":"e2e"}')
 [ "$CODE" = "400" ] || { echo "FAIL: invalid command answered $CODE"; exit 1; }
 echo "OK  invalid command refused: $(cat /tmp/e2e-cmd-400.json)"
+
+# --- 2b. no token, forged token
+for H in "X-No-Token: 1" "Authorization: Bearer forged"; do
+  CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$FRONT_DOOR" -H "$H" -H 'Content-Type: application/json' -d '{"title":"x","reporter":"e2e"}')
+  [ "$CODE" = "401" ] || { echo "FAIL: request without a valid token answered $CODE, expected 401"; exit 1; }
+done
+echo "OK  front door refuses requests without a valid token (401)"
 
 # --- 3. command refused by the legacy system -> create-ticket-rejected
 BAD_RID="e2e-rejected-$(date +%s)"
