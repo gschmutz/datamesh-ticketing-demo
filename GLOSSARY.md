@@ -52,9 +52,13 @@ _Avoid_: User, customer, end user
 The rules that decide which tickets a **Caller**, acting for a **Subject** or not, may read through the REST and GraphQL **Output Ports**; they are kept apart from the application code.
 _Avoid_: Permissions, ACL, filter
 
-**Internal Topic**:
-A Kafka topic private to a **Domain**, such as the raw output of a **Legacy System**; it has no **Data Contract** and outside consumers must not read it.
-_Avoid_: Raw topic, staging topic
+**Public Topic**:
+A Kafka topic that is an **Output Port** of a **Data Product**: it has a **Data Contract** and consumers outside the **Domain** may read it. Its name states that it is public, the domain, what the records are about, their kind (state, event, change data capture or command) and the major version of its schema.
+_Avoid_: Output topic, shared topic
+
+**Private Topic**:
+A Kafka topic that belongs to one **Domain** and is not an **Output Port**, such as the raw output of a **Legacy System**, a command or the change data capture of a legacy database; it has no **Data Contract** and outside consumers must not read it. Its name follows the same pattern as a **Public Topic**, stating that it is private.
+_Avoid_: Internal topic, raw topic, staging topic
 
 **Data Product Descriptor**:
 The machine-readable description of a **Data Product** (ODPS): its name, owner and **Output Ports**, each referencing a **Data Contract**.

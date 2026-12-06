@@ -25,12 +25,12 @@ flowchart LR
     APP["legacy-app<br/>Spring Boot"] --> DB[("PostgreSQL<br/>schema legacy")]
   end
   DB -- "logical decoding" --> DBZ["Debezium<br/>Kafka Connect"]
-  DBZ --> RAW[["ticketing.internal.legacy.tkt / tkt_cmt / tkt_req / usr<br/>(internal topics)"]]
+  DBZ --> RAW[["priv.ticketing.*.cdc.v1<br/>(tkt, tkt-cmt, tkt-req, usr)"]]
   subgraph adapter["Adapter"]
     KS["Kafka Streams<br/>join tickets, comments and users,<br/>decode the codes"]
     RM["Read model writer"]
   end
-  RAW --> KS --> STATE[["ticket-state<br/>compacted, Avro"]]
+  RAW --> KS --> STATE[["pub.ticketing.ticket.state.v1<br/>compacted, Avro"]]
   STATE --> RM --> RMDB[("PostgreSQL<br/>schema readmodel (3NF)")]
   STATE -. "output port 1" .-> C1["consumers"]
   RMDB -. "output port 2" .-> C2["consumers"]
@@ -105,9 +105,9 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 
 1. **The legacy system.** Open the UI, create a ticket as `frank`. Show it knows nothing about Kafka.
 2. **Automatic creation.** `curl -X POST localhost:28800/api/tickets -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'`. Repeat the same call: HTTP 200 and the same ticket, no duplicate.
-3. **The data product.** In AKHQ open topic `ticket-state`: one record per ticket, keyed by ticket id. Open *Schema Registry* to see the Avro schema, and `ticketing.internal.*` to show the private raw change records the adapter works from.
+3. **The data product.** In AKHQ open topic `pub.ticketing.ticket.state.v1`: one record per ticket, keyed by ticket id. Open *Schema Registry* to see the Avro schema, and the `priv.ticketing.*` topics to show the private raw change records the adapter works from.
 4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.
-5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `ticket-state` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
+5. **State changes.** In the UI assign the ticket and move it through `IN_PROGRESS` → `RESOLVED`; add a comment. Each change re-emits the *full* ticket on `pub.ticketing.ticket.state.v1` (`domains/ticketing/ticket-state/tests/consume-ticket-state.sh` prints them live). Try an invalid move (`OPEN` → `CLOSED`): rejected by the legacy system.
 6. **Compaction.** Make several changes to one ticket, wait ~30 s, and re-read the topic from the beginning: only the latest state per ticket remains. (Aggressive compaction settings, see below.)
 7. **More output ports.** The same data again as a REST API (`curl -H "Authorization: Bearer $TOKEN" "localhost:28802/api/tickets?status=OPEN"`) and a GraphQL API (open GraphiQL and run `{ tickets(filter: {status: OPEN}) { id title reporter comments { author text } } }`), both read-only and in the shape of the Kafka record. And relationally: `psql -h localhost -U readmodel_reader -d ticketing -c 'select * from readmodel.ticket'`. Same data, normalized (`person`, `status`, `priority`). Show that the reader role cannot write.
 8. **Simulated users.** `python3 legacy-systems/ticketing/simulator/generate.py --speed 5` makes workers pick up open tickets, comment and resolve them (reopening some). Add `--create-rate 6` to also create tickets, some as reporter `voicebot`.
@@ -119,17 +119,17 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 flowchart LR
   BOT["Voice bot / generator<br/>(HTTP only)"] -- "POST /create-ticket" --> FD["Front door<br/>Redpanda Connect"]
   FD -- "202 + requestId" --> BOT
-  FD --> CMD[["create-ticket-command<br/>Avro, header requestId"]]
+  FD --> CMD[["priv.ticketing.create-ticket.command.v1<br/>Avro, header requestId"]]
   CMD --> H["command-handler"]
   H -- "POST /api/tickets<br/>Idempotency-Key = requestId" --> APP["legacy-app"]
-  H -. "refused (400/409)" .-> REJ[["create-ticket-rejected"]]
-  APP -.-> STATE[["ticket-state<br/>carries requestId"]]
+  H -. "refused (400/409)" .-> REJ[["priv.ticketing.create-ticket-rejected.event.v1"]]
+  APP -.-> STATE[["pub.ticketing.ticket.state.v1<br/>carries requestId"]]
 ```
 
 * `curl -X POST localhost:28740/create-ticket -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'` answers `202 {"requestId":"..."}`; invalid input answers `400 {"error":"..."}` and never reaches Kafka.
-* The ticket appears a moment later. Find it by request id: `select * from readmodel.ticket where request_id = '<requestId>'`, or watch `ticket-state` for the `requestId` field.
+* The ticket appears a moment later. Find it by request id: `select * from readmodel.ticket where request_id = '<requestId>'`, or watch `pub.ticketing.ticket.state.v1` for the `requestId` field.
 * The topics belong to the ticketing domain, not to the legacy system, and are **not data products**: no data contract, the Avro schemas in [domains/ticketing/commands/create-ticket/schemas](domains/ticketing/commands/create-ticket/schemas) are the contract ([ADR 0007](docs/adr/0007-create-ticket-by-command-topic.md)).
-* A command the legacy system refuses is published on `create-ticket-rejected`; an unreachable legacy system is retried with backoff. A retry by the caller creates a second ticket (a new request id).
+* A command the legacy system refuses is published on `priv.ticketing.create-ticket-rejected.event.v1`; an unreachable legacy system is retried with backoff. A retry by the caller creates a second ticket (a new request id).
 * The UI and manual entry keep using the synchronous legacy REST API; the MCP server uses the front door and the data product's APIs (see demo step 9). The generator creates `voicebot` tickets through the front door; `python3 legacy-systems/aristech-voicebot/simulator/send.py --new-ticket-share 0.5` makes the fake bot ask for a ticket first and reference it in the conversation.
 
 ## Chat & voice domain: `conversation-event`
@@ -137,19 +137,19 @@ flowchart LR
 ```mermaid
 flowchart LR
   BOT["Voice bot<br/>(external, unchanged)"] -- "webhook POST /aristech<br/>German JSON" --> RPC["Redpanda Connect"]
-  RPC --> RAW[["chatvoice.internal.bot.raw<br/>(internal topic)"]]
+  RPC --> RAW[["priv.chatvoice.bot-webhook.event.v1<br/>(private topic)"]]
   RAW --> AD["chatvoice-adapter (Python)<br/>map + conform to Avro"]
-  AD --> EV[["conversation-event<br/>Avro, 7 days retention"]]
+  AD --> EV[["pub.chatvoice.conversation.event.v1<br/>Avro, 7 days retention"]]
   EV -.-> TICK["join with ticket-state<br/>via optional ticketId"]
 ```
 
 The bot is treated like the ticketing system: a legacy-style system that is never changed. Redpanda Connect only
-receives its webhook and keeps the **raw payload** on an internal topic (replayable). The Python adapter
+receives its webhook and keeps the **raw payload** on a private topic (replayable). The Python adapter
 (`domains/chatvoice/conversation-event/processing/adapter`, taken over from the `datamesh-demo` project) maps the German field names to the English
 contract ([mapping table](domains/chatvoice/conversation-event/processing/adapter/mapping.py)), adds `receivedAt` and a generated `conversationId`
-when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `conversation-event`.
+when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `pub.chatvoice.conversation.event.v1`.
 
-* The data product is an **immutable event stream** (7 days retention), unlike the compacted `ticket-state` ([ADR 0005](docs/adr/0005-conversation-events-are-an-event-stream.md)). Contracts: [ODPS](domains/chatvoice/contracts/conversation-event.odps.yaml), [ODCS](domains/chatvoice/contracts/conversation-event.kafka.odcs.yaml), [Avro](domains/chatvoice/contracts/conversation-event.avsc).
+* The data product is an **immutable event stream** (7 days retention), unlike the compacted `pub.ticketing.ticket.state.v1` ([ADR 0005](docs/adr/0005-conversation-events-are-an-event-stream.md)). Contracts: [ODPS](domains/chatvoice/contracts/conversation-event.odps.yaml), [ODCS](domains/chatvoice/contracts/conversation-event.kafka.odcs.yaml), [Avro](domains/chatvoice/contracts/conversation-event.avsc).
 * `customerNumber` and `postalCode` are **personal data** and classified as PII in the contract. **No masking is applied yet**; that is the next step.
 * `receivedAt` is when the adapter received the message, not the time of the conversation (the bot sends none). A retried bot message with a placeholder id becomes a second event.
 * **Fake bot** for the demo: `python3 legacy-systems/aristech-voicebot/simulator/send.py --count 10 --ticket-share 0.3` posts bot-style payloads to the webhook; some reference real tickets through `ticketId`.
@@ -196,7 +196,7 @@ folder at the top level.
 legacy-systems/<application>/ one folder per traditional application: its code, DB schema and demo simulator
 domains/<domain>/
   <data-product>/
-    input-ports/<port>/       how the product receives its data: CDC connector and DB access, webhook stream, internal topics
+    input-ports/<port>/       how the product receives its data: CDC connector and DB access, webhook stream, private topics
     processing/               the inside of the product: the adapter (Maven module or Python app)
     output-ports/<port>/      what consumers get: Avro schema, ODCS contract, topic definition, read-model DDL
     control-ports/            ODPS descriptor and governance settings (Schema Registry compatibility)
@@ -223,10 +223,14 @@ The Platys stack follows `develop` because the Redpanda Connect service only exi
 Platys service can be enabled later by flipping its flag. Project files are never edited inside it; `deploy.sh` copies
 them in (those copies are git-ignored).
 
+## Kafka topic names
+
+Every topic of a domain is named `<pub|priv>.<domain>.<name>.<state|event|cdc|command>.v<n>`, for example `pub.ticketing.ticket.state.v1` or `priv.ticketing.create-ticket.command.v1` ([ADR 0011](docs/adr/0011-kafka-topic-naming-convention.md)). `pub` topics are output ports of a data product, `priv` topics are not; `state` and `cdc` topics are compacted; `n` goes up only for a breaking schema change. `deploy.sh` checks the names before it starts anything (Jikkou for the pattern, `deploy/check-topics.py` for domain, visibility and compaction) and does a one-time clean reset when it finds the topics under their old names.
+
 ## Tests
 
 * `mvn test` runs the legacy API and the product API (REST and GraphQL) integration tests against a real PostgreSQL and a real OPA loaded with the Access Policy (Testcontainers, needs Docker), and the command handler tests. The Rego unit tests of the policy run with `opa test` (also from `deploy.sh`).
 * `domains/ticketing/ticket-state/tests/e2e-api.sh` requests a ticket through the front door and checks that the REST API, the GraphQL API and the Kafka record agree on it, and that the Access Policy shows it only to the reporter's Subject.
 * `domains/ticketing/mcp-server/tests/e2e.py` drives the MCP tools over Streamable HTTP, including the read-through-the-product behaviour.
 * `domains/ticketing/commands/create-ticket/tests/e2e.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
-* `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.
+* `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `pub.ticketing.ticket.state.v1` and in the read model.
