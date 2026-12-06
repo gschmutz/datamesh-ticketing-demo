@@ -1,6 +1,6 @@
 # Ticketing
 
-The traditional ticketing **Legacy System**, a CRUD application with an HTML UI, a REST API and an MCP server, and the **Data Product** its **Adapter** publishes.
+The traditional ticketing **Legacy System**, a CRUD application with an HTML UI and a REST API, and the **Data Product** its **Adapter** publishes.
 
 ## Language
 
@@ -15,6 +15,10 @@ _Avoid_: Note, reply
 **Ticket State**:
 The **Data Product** publishing the complete latest state of each **Ticket**, including its **Comments**, as one record per ticket.
 _Avoid_: Ticket events, ticket snapshot, ticket current state
+
+**MCP Server**:
+The **Ticketing Domain**'s application that lets AI agents work with **Tickets**; it reads through the output ports of **Ticket State** and sends **Commands** through the **Front Door**. It is neither a **Data Product** nor part of the **Legacy System**.
+_Avoid_: Agent gateway, bot
 
 **Command**:
 A request sent to the **Ticketing Domain** to do something, such as create a **Ticket**; unlike an event it can be rejected. It is not a **Data Product**.

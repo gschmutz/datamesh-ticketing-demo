@@ -8,3 +8,4 @@ The MCP server now reads through the product instead of calling the legacy appli
 * **Why read-only:** an output port publishes data; changing data is the legacy system's job, reached through its own API or through commands. Letting a product API write would make it a second front door to the legacy system.
 * **Consequence for callers:** a ticket created through the MCP server or the front door is not visible immediately, and an update made through the legacy API takes a few seconds to appear in reads.
 * **Open end:** the MCP server still depends on the legacy application for two tools. Removing that needs `UpdateTicket` and `AddComment` commands.
+* **Placement:** the MCP server is an application of the ticketing domain (`domains/ticketing/mcp-server`), not part of the legacy system: it consumes the product's output ports and the front door, and calls the legacy API only for the two tools above.

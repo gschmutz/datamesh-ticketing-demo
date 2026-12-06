@@ -154,6 +154,8 @@ Register everything with [deploy/register-contracts.py](deploy/register-contract
 1. Sign up at http://localhost:28382, create an organization, and create an **organization-scoped** API key in its settings (a user-scoped key cannot create teams).
 2. `pip install pyyaml`, then `DCM_API_KEY=<key> python3 deploy/register-contracts.py` (or put the key in the git-ignored file `.dcm-api-key`). `--dry-run` lists what would be sent.
 
+`./deploy.sh` runs this registration as its last step when `DCM_API_KEY` is set or `.dcm-api-key` exists, and adds `--link-git` when `DCM_GIT_TOKEN` is set too. Without a key the step is skipped. A failed registration does not stop the deployment.
+
 **Linked to Git.** With `--link-git` the script also connects every contract and product to its YAML file in this repository (branch `main`), so the manager shows the sync status and can pull and push. The manager reads GitHub with an organization credential that the script creates from `DCM_GIT_TOKEN` (a fine-grained token for this repository, *Contents: read*; add *write* to push from the manager). Only files identical to `origin/main` are linked, so push before you run it. The repository is the source of truth: after linking, pull each item once (`POST /api/datacontracts/{id}/gitconnection/pull`, same for `dataproducts`) to set the sync baseline. Contracts name their owning team in `team.name`, because a pull from Git reads the owner from the file.
 
 Platys already generates the manager's bootstrap settings (organization, owner and API key created on first start), but the newest published Community Edition image (2.1.13) does not read them yet, so the sign-up above is still manual.
@@ -180,7 +182,7 @@ any product or domain: one domain may draw on several of them and one may feed s
 folder at the top level.
 
 ```
-legacy-systems/<application>/ one folder per traditional application: its code, MCP server, DB schema and demo simulator
+legacy-systems/<application>/ one folder per traditional application: its code, DB schema and demo simulator
 domains/<domain>/
   <data-product>/
     input-ports/<port>/       how the product receives its data: CDC connector and DB access, webhook stream, internal topics
@@ -190,9 +192,9 @@ domains/<domain>/
     tests/                    end-to-end checks and demo viewers
   commands/<command>/         command interface of a domain (front door, handler, schemas, topics); not a data product
 
-legacy-systems/ticketing/     app, mcp-server, db (legacy schema), simulator (generator)
+legacy-systems/ticketing/     app, db (legacy schema), simulator (generator)
 legacy-systems/aristech-voicebot/  the external voice bot: only its simulator (fake bot) is ours
-domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket
+domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket, mcp-server (AI agent interface)
 domains/chatvoice/            conversation-event (webhook -> adapter -> Kafka)
 deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
 deploy/                       platform glue: docker-compose.override.yml, shared Redpanda Connect config, schema registration
@@ -214,6 +216,6 @@ them in (those copies are git-ignored).
 
 * `mvn test` runs the legacy API and the product API (REST and GraphQL) integration tests against a real PostgreSQL (Testcontainers, needs Docker), and the command handler tests.
 * `domains/ticketing/ticket-state/tests/e2e-api.sh` requests a ticket through the front door and checks that the REST API, the GraphQL API and the Kafka record agree on it.
-* `legacy-systems/ticketing/mcp-server/tests/e2e.py` drives the MCP tools over Streamable HTTP, including the read-through-the-product behaviour.
+* `domains/ticketing/mcp-server/tests/e2e.py` drives the MCP tools over Streamable HTTP, including the read-through-the-product behaviour.
 * `domains/ticketing/commands/create-ticket/tests/e2e.sh` tests the command path: front door, handler, ticket carrying the request id, a 400 for an invalid command, and a rejection.
 * `domains/ticketing/ticket-state/tests/e2e.sh` (against the running stack) creates a ticket and a comment via the API and asserts the expected record on `ticket-state` and in the read model.

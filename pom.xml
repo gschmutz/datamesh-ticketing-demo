@@ -16,7 +16,7 @@
 
   <modules>
     <module>legacy-systems/ticketing/app</module>
-    <module>legacy-systems/ticketing/mcp-server</module>
+    <module>domains/ticketing/mcp-server</module>
     <module>domains/ticketing/ticket-state/processing/adapter</module>
     <module>domains/ticketing/ticket-state/processing/api</module>
     <module>domains/ticketing/commands/create-ticket/handler</module>

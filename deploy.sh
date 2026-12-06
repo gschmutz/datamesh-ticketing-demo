@@ -60,7 +60,7 @@ cp deploy/redpanda-connect/connect.yaml deploy/redpanda-connect/resources.yaml "
 echo ">> Building applications"
 mvn -q -DskipTests package
 for entry in legacy-systems/ticketing/app:legacy-app \
-             legacy-systems/ticketing/mcp-server:mcp-server \
+             domains/ticketing/mcp-server:mcp-server \
              domains/ticketing/ticket-state/processing/adapter:adapter \
              domains/ticketing/ticket-state/processing/api:ticket-state-api \
              domains/ticketing/commands/create-ticket/handler:command-handler; do
@@ -90,6 +90,19 @@ for CONNECTOR_JSON in $(find domains -path '*/input-ports/*/connector.json'); do
   CONFIG=$(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))['config']))" "${CONNECTOR_JSON}")
   curl -fsS -X PUT -H 'Content-Type: application/json' --data "${CONFIG}" "${CONNECT_URL}/connectors/${NAME}/config" > /dev/null
 done
+
+# ---- 6. register teams, contracts and products in the Data Contract Manager (optional) ----
+# Needs an organization API key (create it in the manager under Settings): export DCM_API_KEY or put it
+# into the git-ignored file .dcm-api-key. With DCM_GIT_TOKEN set as well (a GitHub token that can read the
+# repository), the entries are also linked to their files in Git. Without a key this step is skipped.
+if [ -n "${DCM_API_KEY:-}" ] || [ -s .dcm-api-key ]; then
+  echo ">> Registering contracts and products in the Data Contract Manager"
+  ARGS=()
+  [ -n "${DCM_GIT_TOKEN:-}" ] && ARGS+=(--link-git)
+  python3 deploy/register-contracts.py ${ARGS[@]+"${ARGS[@]}"} || echo "   registration failed, the demo itself is up (re-run deploy/register-contracts.py)"
+else
+  echo ">> Skipping Data Contract Manager registration (no DCM_API_KEY or .dcm-api-key)"
+fi
 
 cat <<MSG
 
