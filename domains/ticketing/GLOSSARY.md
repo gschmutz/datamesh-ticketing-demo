@@ -9,7 +9,7 @@ A tracked request or incident recorded in the ticketing **Legacy System**.
 _Avoid_: Issue, case
 
 **Person**:
-Someone who reports, is assigned to or comments on a **Ticket**, known by a username; the legacy system may also hold their first name, last name, email and phone, which are **Personal Data**. A person is not a **Caller**, and a **Subject** is the username of a person.
+Someone who reports, is assigned to or comments on a **Ticket**, known by a username that is unique regardless of case; the legacy system may also hold their first name, last name, email and phone, which are **Personal Data**. People are added to the **Legacy System** on purpose, or implicitly the first time its REST API meets a new username; they are never edited or removed there. A person is not a **Caller**, and a **Subject** is the username of a person.
 _Avoid_: User, customer, account
 
 **Comment**:
@@ -39,3 +39,11 @@ _Avoid_: Gateway, webhook
 **Request Id**:
 The identifier the **Front Door** assigns to a submitted **Command** and returns to the caller; it travels as a Kafka header, makes processing idempotent, and lets the caller find the resulting **Ticket**.
 _Avoid_: Command id, correlation id
+
+**Device Tag**:
+The label of a **Device**, such as the one stuck on a printer, that a **Ticket** may carry to say which device the problem is about.
+_Avoid_: Asset tag, asset id
+
+**Ticket Advisor**:
+The **Ticketing Domain**'s application that adds one comment to a **Ticket** about a **Device** with what is known about that device and the reporter's recent use of it. It decides by fixed rules, acts once per ticket and is neither a **Data Product** nor part of the **Legacy System**.
+_Avoid_: Bot, assistant, auto-responder
