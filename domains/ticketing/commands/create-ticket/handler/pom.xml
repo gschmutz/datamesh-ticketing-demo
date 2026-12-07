@@ -25,6 +25,7 @@
       <resource><directory>src/main/resources</directory></resource>
       <!-- the Avro schemas of the commands are owned by the schemas folder -->
       <resource><directory>../schemas</directory><includes><include>*.avsc</include></includes></resource>
+      <resource><directory>../../add-comment/schemas</directory><includes><include>*.avsc</include></includes></resource>
     </resources>
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>

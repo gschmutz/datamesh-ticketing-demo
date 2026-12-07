@@ -159,6 +159,7 @@ Ticketing demo is up:
   Print mgmt (legacy)  psql -h localhost -U printmgmt -d printmgmt  (password: printmgmt); traffic: legacy-systems/printmgmt/simulator/simulate.py
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
   Create-ticket front door  POST http://localhost:28740/create-ticket   (-> priv.ticketing.create-ticket.command.v1, bearer token required)
+  Add-comment front door    POST http://localhost:28742/add-comment     (-> priv.ticketing.add-comment.command.v1, bearer token required)
   AKHQ             http://localhost:28107      (user: admin / password: abc123!)
   Data Contract Mgr http://localhost:28382     (sign up on first visit)
   Kafka Connect UI http://localhost:28103

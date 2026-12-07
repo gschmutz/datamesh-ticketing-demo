@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "AddCommentCommand",
+  "namespace": "io.github.gschmutz.datamesh.ticketing.command",
+  "doc": "Command: add a comment to an existing ticket of the ticketing system. Topic priv.ticketing.add-comment.command.v1, key and Kafka header 'requestId' = the request id assigned by the front door. Not a data product, so it has no data contract; this schema is its contract.",
+  "fields": [
+    {"name": "ticketId", "type": "long", "doc": "The ticket to comment on"},
+    {"name": "author", "type": "string", "doc": "Who writes the comment, e.g. device-advisor. Not blank, at most 100 characters"},
+    {"name": "text", "type": "string", "doc": "Not blank"}
+  ]
+}

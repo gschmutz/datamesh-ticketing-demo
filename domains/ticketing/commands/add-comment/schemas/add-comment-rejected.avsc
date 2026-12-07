@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "AddCommentRejected",
+  "namespace": "io.github.gschmutz.datamesh.ticketing.command",
+  "doc": "An add-comment command the ticketing system refused, for example because the ticket does not exist. Topic priv.ticketing.add-comment-rejected.event.v1, key = requestId. Not a data product: no data contract.",
+  "fields": [
+    {"name": "requestId", "type": "string"},
+    {"name": "reason", "type": "string", "doc": "Message returned by the legacy system"},
+    {"name": "httpStatus", "type": "int", "doc": "Status code the legacy system answered with"},
+    {"name": "rejectedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "command", "type": "io.github.gschmutz.datamesh.ticketing.command.AddCommentCommand", "doc": "The command that was refused"}
+  ]
+}

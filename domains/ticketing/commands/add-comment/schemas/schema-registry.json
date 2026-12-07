@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "priv.ticketing.add-comment.command.v1-value", "compatibility": "BACKWARD", "register": "add-comment-command.avsc"}
+  ]
+}
