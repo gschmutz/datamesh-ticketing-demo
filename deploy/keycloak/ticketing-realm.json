@@ -92,6 +92,35 @@
       ]
     },
     {
+      "clientId": "device-advisor",
+      "name": "device-advisor",
+      "description": "The ticket advisor (ticketing domain), adds comments to tickets through the add-comment front door; reads Kafka, not the product APIs, so it has no roles",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "device-advisor-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "ticketing-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketing",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "ticketing",
       "name": "ticketing",
       "description": "The ticketing domain as the audience of all tokens; the front door authenticates as this client to introspect them",

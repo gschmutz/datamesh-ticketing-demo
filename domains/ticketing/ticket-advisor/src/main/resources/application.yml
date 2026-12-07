@@ -1,0 +1,12 @@
+advisor:
+  kafka-bootstrap: ${KAFKA_BOOTSTRAP:localhost:9092}
+  schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  front-door-url: ${FRONT_DOOR_URL:http://localhost:28742/add-comment}
+  token-url: ${AUTH_TOKEN_URL:http://localhost:28204/realms/ticketing/protocol/openid-connect/token}
+  client-id: ${AUTH_CLIENT_ID:device-advisor}
+  client-secret: ${AUTH_CLIENT_SECRET:device-advisor-secret}
+  persona: device-advisor
+logging:
+  level:
+    org.apache.kafka: WARN
+    io.confluent: WARN
