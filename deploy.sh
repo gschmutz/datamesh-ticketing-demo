@@ -88,7 +88,8 @@ for entry in legacy-systems/ticketing/app:legacy-app \
              domains/ticketing/mcp-server:mcp-server \
              domains/ticketing/ticket-state/processing/adapter:adapter \
              domains/ticketing/ticket-state/processing/api:ticket-state-api \
-             domains/ticketing/commands/create-ticket/handler:command-handler; do
+             domains/ticketing/commands/create-ticket/handler:command-handler \
+             domains/ticketing/ticket-advisor:ticket-advisor; do
   docker build -q -t "ticketing/${entry#*:}:latest" "${entry%%:*}" > /dev/null
 done
 # chatvoice adapter: build context is the product folder so the Avro schema of the output port is included

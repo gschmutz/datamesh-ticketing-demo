@@ -20,6 +20,7 @@
     <module>domains/ticketing/ticket-state/processing/adapter</module>
     <module>domains/ticketing/ticket-state/processing/api</module>
     <module>domains/ticketing/commands/create-ticket/handler</module>
+    <module>domains/ticketing/ticket-advisor</module>
   </modules>
 
   <properties>

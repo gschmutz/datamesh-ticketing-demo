@@ -116,6 +116,29 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  ticket-advisor:
+    image: ticketing/ticket-advisor:latest
+    container_name: ticket-advisor
+    hostname: ticket-advisor
+    labels:
+      com.platys.name: ticket-advisor
+      com.platys.description: Comments on tickets about a device with what the devices domain knows (reads Kafka, writes through the add-comment front door)
+    environment:
+      KAFKA_BOOTSTRAP: kafka-1:19092
+      SCHEMA_REGISTRY_URL: http://schema-registry-1:8081
+      FRONT_DOOR_URL: http://redpanda-connect:28742/add-comment
+      AUTH_TOKEN_URL: http://keycloak:28204/realms/ticketing/protocol/openid-connect/token
+      AUTH_CLIENT_ID: device-advisor
+      AUTH_CLIENT_SECRET: device-advisor-secret
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      schema-registry-1:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
   chatvoice-adapter:
     image: ticketing/chatvoice-adapter:latest
     container_name: chatvoice-adapter

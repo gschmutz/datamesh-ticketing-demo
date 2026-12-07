@@ -97,7 +97,7 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 > curl -H "Authorization: Bearer $TOKEN" localhost:28802/api/tickets
 > ```
 >
-> Clients: `demo-client` (curl, tests), `voicebot`, `mcp-server`; the secret of each is `<client>-secret`. Tokens live 5 minutes. In GraphiQL add `{"Authorization": "Bearer <token>"}` on the Headers tab. See [ADR 0009](docs/adr/0009-oauth2-tokens-checked-in-the-services.md).
+> Clients: `demo-client` (curl, tests), `voicebot`, `mcp-server`, `device-advisor`; the secret of each is `<client>-secret`. Tokens live 5 minutes. In GraphiQL add `{"Authorization": "Bearer <token>"}` on the Headers tab. See [ADR 0009](docs/adr/0009-oauth2-tokens-checked-in-the-services.md).
 >
 > **Which tickets a caller sees** ([ADR 0010](docs/adr/0010-ticket-access-policy-in-opa-for-a-trusted-subject.md)): the REST and GraphQL APIs ask the platform's Open Policy Agent (policy: [ticket-access.rego](domains/ticketing/ticket-state/output-ports/policy/ticket-access.rego)). `demo-client` has the role `ticketing-read-all` and sees every ticket. `mcp-server` has `ticketing-act-on-behalf`: it names the person it acts for in the header `X-On-Behalf-Of` and sees only the tickets that person reported or is assigned to (no header: no tickets). `voicebot` has no role. Naming a person without the role answers 403; a ticket of someone else answers 404. Try it with the token of `mcp-server`: `curl -H "Authorization: Bearer $TOKEN" -H 'X-On-Behalf-Of: frank' localhost:28802/api/tickets`. The MCP server forwards the `X-On-Behalf-Of` header of its own caller. Test the policy alone: `docker run --rm -v $PWD/domains/ticketing/ticket-state/output-ports/policy:/policy openpolicyagent/opa test /policy`.
 
@@ -165,6 +165,7 @@ The `devices` domain draws on a legacy **print management system** (its own Post
 * `device-state`: `pub.devices.device.state.v1`, compacted, keyed by the device tag. Status and error codes are decoded (`ERROR`, `PAPER_JAM`, ...).
 * `print-job-event`: `pub.devices.print-job.event.v1`, 7 days, keyed by printer; the username is personal data.
 * **Traffic:** `python3 legacy-systems/printmgmt/simulator/simulate.py` (random jobs and faults), `... jam --printer PRT-2F-01 --user frank`, `... reset`.
+* **Ticket advisor** ([ADR 0013](docs/adr/0013-device-feedback-on-tickets-from-a-device-domain.md)): the application `domains/ticketing/ticket-advisor` reads `ticket-state`, `device-state` and `print-job-event`, and comments on open tickets that carry a device tag (or mention a printer, when the reporter has recent print jobs) with the device's status and last error, the reporter's own failed jobs on it, the number of other recent tickets naming it and a likely cause, as `device-advisor`. It comments once per ticket and sends the comment through the add-comment front door with its own Keycloak client. Try it: `python3 legacy-systems/printmgmt/simulator/simulate.py jam --printer PRT-2F-01 --user frank`, then create a ticket with device tag `PRT-2F-01` at `http://localhost:28800/tickets/new?device=PRT-2F-01` and open it a few seconds later. Rules test: `cd domains/ticketing/ticket-advisor && mvn test`; end to end: `domains/ticketing/ticket-advisor/tests/e2e.sh`. An existing stack needs the new Keycloak client: recreate the keycloak container (the realm is imported only on its first start).
 * Offline test of the mappings: `docker run --rm -v "$PWD/domains/devices/device-state/processing:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...` (also for `print-job-event`). End-to-end against the running stack: `domains/devices/tests/e2e.sh`.
 
 ## Data Contract Manager
@@ -217,7 +218,7 @@ domains/<domain>/
 legacy-systems/ticketing/     app, db (legacy schema), simulator (generator)
 legacy-systems/printmgmt/     legacy print management: db (schema), simulator
 legacy-systems/aristech-voicebot/  the external voice bot: only its simulator (fake bot) is ours
-domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket, mcp-server (AI agent interface)
+domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket and add-comment, mcp-server (AI agent interface), ticket-advisor
 domains/chatvoice/            conversation-event (webhook -> adapter -> Kafka)
 domains/devices/              device-state, print-job-event (CDC of the legacy print management -> Redpanda Connect -> Kafka)
 deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
