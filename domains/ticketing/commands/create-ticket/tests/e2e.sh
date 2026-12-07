@@ -34,7 +34,7 @@ echo -n "waiting for the ticket "
 ROW=""
 for i in $(seq 1 40); do
   ROW=$(docker exec postgresql psql -U readmodel_reader -d ticketing -tA -c \
-    "select t.id||'|'||t.title||'|'||t.priority_code||'|'||p.name from readmodel.ticket t join readmodel.person p on p.id=t.reporter_id where t.request_id='$RID'")
+    "select t.id||'|'||t.title||'|'||t.priority_code||'|'||p.username from readmodel.ticket t join readmodel.person_masked p on p.id=t.reporter_id where t.request_id='$RID'")
   [ -n "$ROW" ] && break
   echo -n "."; sleep 2
 done

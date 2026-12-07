@@ -25,7 +25,7 @@ echo
 echo "OK  kafka:  $REC"
 
 ROW=$(docker exec postgresql psql -U readmodel_reader -d ticketing -tA -c \
-  "select t.id||'|'||t.status_code||'|'||p.name||'|'||(select count(*) from readmodel.comment c where c.ticket_id=t.id) \
-   from readmodel.ticket t join readmodel.person p on p.id=t.reporter_id where t.id=$ID")
+  "select t.id||'|'||t.status_code||'|'||p.username||'|'||(select count(*) from readmodel.comment c where c.ticket_id=t.id) \
+   from readmodel.ticket t join readmodel.person_masked p on p.id=t.reporter_id where t.id=$ID")
 [ "$ROW" = "$ID|OPEN|e2e|1" ] || { echo "FAIL: read model row was '$ROW'"; exit 1; }
 echo "OK  read model: $ROW"
