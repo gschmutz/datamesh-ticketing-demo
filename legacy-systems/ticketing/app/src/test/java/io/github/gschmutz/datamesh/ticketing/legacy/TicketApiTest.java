@@ -112,4 +112,100 @@ class TicketApiTest {
     private org.springframework.http.ResponseEntity<Map> patch(String url, Map<String, Object> body) {
         return http.exchange(url, HttpMethod.PATCH, json(body, null), Map.class);
     }
+
+    // ---- people ----
+
+    private org.springframework.http.ResponseEntity<Map> addPerson(Map<String, Object> body) {
+        return http.postForEntity("/api/persons", json(body, null), Map.class);
+    }
+
+    @Test
+    void aPersonIsAddedWithOptionalDataAndStoredInLowerCase() {
+        var r = addPerson(Map.of("username", "Mallory.Test", "firstName", "Mallory", "lastName", "Test",
+                "email", "mallory@example.com", "phone", "+41 79 000 00 00"));
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(r.getBody().get("username")).isEqualTo("mallory.test");
+        assertThat(r.getBody().get("email")).isEqualTo("mallory@example.com");
+        var minimal = addPerson(Map.of("username", "nico-minimal"));
+        assertThat(minimal.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(minimal.getBody().get("firstName")).isNull();
+    }
+
+    @Test
+    void aUsernameThatExistsInAnyCaseIsRefusedAndInvalidOnesToo() {
+        assertThat(addPerson(Map.of("username", "olivia")).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        var dup = addPerson(Map.of("username", "OLIVIA"));
+        assertThat(dup.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) dup.getBody().get("error")).contains("already exists");
+        assertThat(addPerson(Map.of("username", "frank")).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);   // seeded person
+        for (String bad : new String[] {"has space", "", "ümlaut", "x".repeat(101)}) {
+            assertThat(addPerson(Map.of("username", bad)).getStatusCode()).as(bad).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(addPerson(Map.of("username", "pat", "email", "e".repeat(201))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void searchMatchesUsernameNamesAndEmailCaseInsensitivelyAndIsLimited() {
+        addPerson(Map.of("username", "quentin", "firstName", "Quentin", "lastName", "Zimmermann", "email", "qz@search.example"));
+        assertThat(search("QUEN")).extracting(m -> m.get("username")).containsExactly("quentin");
+        assertThat(search("zimmer")).hasSize(1);
+        assertThat(search("@search.example")).hasSize(1);
+        assertThat(search("no-such-person-anywhere")).isEmpty();
+        assertThat(search("%")).isEmpty();                       // a wildcard is a character, not a pattern
+        for (int i = 0; i < 25; i++) addPerson(Map.of("username", "bulk" + String.format("%02d", i)));
+        assertThat(search("bulk")).hasSize(20);
+        assertThat(search("")).hasSize(20);
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.List<Map<String, Object>> search(String q) {
+        return http.getForEntity("/api/persons?q={q}", java.util.List.class, q).getBody();
+    }
+
+    @Test
+    void aTicketReusesAnExistingPersonInAnyCaseAndRefusesAnInvalidUsername() {
+        var t = http.postForEntity("/api/tickets",
+                json(Map.of("title", "x", "priority", "LOW", "reporter", "Frank"), null), Map.class);
+        assertThat(t.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(t.getBody().get("reporter")).isEqualTo("frank");
+        assertThat(search("frank")).hasSize(1);                   // no second person "Frank"
+        var bad = http.postForEntity("/api/tickets",
+                json(Map.of("title", "x", "priority", "LOW", "reporter", "not valid!"), null), Map.class);
+        assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    // ---- web pages ----
+
+    @Test
+    void thePagesOfPeopleAreServedAndTheFormAddsAPerson() {
+        assertThat(http.getForEntity("/persons/new", String.class).getBody()).contains("New person");
+        assertThat(http.getForEntity("/", String.class).getBody()).contains("+ New person").contains("persons.js");
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("username", "Ursula");
+        form.add("firstName", "Ursula");
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        http.postForEntity("/persons", new HttpEntity<>(form, headers), String.class);
+        assertThat(search("ursula")).hasSize(1);
+        // the same again shows the form with the error and does not add a second one
+        var again = http.postForEntity("/persons", new HttpEntity<>(form, headers), String.class);
+        assertThat(again.getBody()).contains("already exists");
+        assertThat(search("ursula")).hasSize(1);
+    }
+
+    @Test
+    void theWebPagesOnlyAcceptExistingPeople() {
+        var t = http.postForEntity("/api/tickets",
+                json(Map.of("title", "pick", "priority", "LOW", "reporter", "frank"), null), Map.class).getBody();
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("assignee", "nobody-has-this-name");
+        http.postForEntity("/tickets/" + t.get("id") + "/assign", new HttpEntity<>(form, headers), String.class);
+        assertThat(http.getForEntity("/api/tickets/" + t.get("id"), Map.class).getBody().get("assignee")).isNull();
+        assertThat(search("nobody-has-this-name")).isEmpty();      // and no person was created on the way
+        form.set("assignee", "GRACE");
+        http.postForEntity("/tickets/" + t.get("id") + "/assign", new HttpEntity<>(form, headers), String.class);
+        assertThat(http.getForEntity("/api/tickets/" + t.get("id"), Map.class).getBody().get("assignee")).isEqualTo("grace");
+    }
 }

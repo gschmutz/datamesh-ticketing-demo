@@ -22,6 +22,9 @@ CREATE TABLE legacy.usr (
     usr_eml VARCHAR(200),
     usr_tel VARCHAR(40)
 );
+-- usernames are unique regardless of case (the application stores them in lower case; the access policy compares them
+-- case-insensitively). An existing database needs: CREATE UNIQUE INDEX usr_nm_lower_idx ON legacy.usr (lower(usr_nm));
+CREATE UNIQUE INDEX usr_nm_lower_idx ON legacy.usr (lower(usr_nm));
 -- the people the simulator and the demo use (the application reuses them by user name)
 INSERT INTO legacy.usr(usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel) VALUES
     ('frank', 'Frank', 'Meier',     'frank.meier@example.com',     '+41 79 555 01 11'),

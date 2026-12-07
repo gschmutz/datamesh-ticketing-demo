@@ -1,5 +1,6 @@
 package io.github.gschmutz.datamesh.ticketing.legacy;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -35,9 +36,39 @@ public class UiController {
         return "new";
     }
 
+    @GetMapping("/persons/new")
+    public String personForm() {
+        return "person-new";
+    }
+
+    @PostMapping("/persons")
+    public String addPerson(@RequestParam String username, @RequestParam(required = false) String firstName,
+                            @RequestParam(required = false) String lastName, @RequestParam(required = false) String email,
+                            @RequestParam(required = false) String phone, Model model, RedirectAttributes ra) {
+        try {
+            Person p = service.addPerson(new Requests.CreatePerson(username, firstName, lastName, email, phone));
+            ra.addFlashAttribute("message", "Person " + p.username() + " added.");
+            return "redirect:/";
+        } catch (IllegalArgumentException | DuplicateKeyException e) {
+            model.addAttribute("error", e.getMessage());
+            model.addAttribute("username", username);
+            model.addAttribute("firstName", firstName);
+            model.addAttribute("lastName", lastName);
+            model.addAttribute("email", email);
+            model.addAttribute("phone", phone);
+            return "person-new";
+        }
+    }
+
+    private static final String UNKNOWN_PERSON = "There is no person '%s'. Pick a person from the list or add the person first.";
+
     @PostMapping("/tickets")
     public String create(@RequestParam String title, @RequestParam(required = false) String description,
-                         @RequestParam Priority priority, @RequestParam String reporter) {
+                         @RequestParam Priority priority, @RequestParam String reporter, RedirectAttributes ra) {
+        if (!service.personExists(reporter)) {
+            ra.addFlashAttribute("error", UNKNOWN_PERSON.formatted(reporter));
+            return "redirect:/tickets/new";
+        }
         var t = service.create(new Requests.CreateTicket(title, description, priority, reporter), null).ticket();
         return "redirect:/tickets/" + t.id();
     }
@@ -53,6 +84,10 @@ public class UiController {
     @PostMapping("/tickets/{id}/status")
     public String status(@PathVariable long id, @RequestParam Status status, @RequestParam(required = false) String assignee,
                          RedirectAttributes ra) {
+        if (assignee != null && !assignee.isBlank() && !service.personExists(assignee)) {
+            ra.addFlashAttribute("error", UNKNOWN_PERSON.formatted(assignee));
+            return "redirect:/tickets/" + id;
+        }
         try {
             service.update(id, new Requests.UpdateTicket(status, assignee, null));
         } catch (TicketService.InvalidTransitionException e) {
@@ -62,13 +97,22 @@ public class UiController {
     }
 
     @PostMapping("/tickets/{id}/assign")
-    public String assign(@PathVariable long id, @RequestParam String assignee) {
+    public String assign(@PathVariable long id, @RequestParam String assignee, RedirectAttributes ra) {
+        if (!service.personExists(assignee)) {
+            ra.addFlashAttribute("error", UNKNOWN_PERSON.formatted(assignee));
+            return "redirect:/tickets/" + id;
+        }
         service.update(id, new Requests.UpdateTicket(null, assignee, null));
         return "redirect:/tickets/" + id;
     }
 
     @PostMapping("/tickets/{id}/comments")
-    public String comment(@PathVariable long id, @RequestParam String author, @RequestParam String text) {
+    public String comment(@PathVariable long id, @RequestParam String author, @RequestParam String text,
+                          RedirectAttributes ra) {
+        if (!service.personExists(author)) {
+            ra.addFlashAttribute("error", UNKNOWN_PERSON.formatted(author));
+            return "redirect:/tickets/" + id;
+        }
         service.addComment(id, new Requests.AddComment(author, text));
         return "redirect:/tickets/" + id;
     }

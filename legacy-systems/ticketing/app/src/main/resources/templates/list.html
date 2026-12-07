@@ -5,6 +5,7 @@
 <header th:replace="~{fragments :: topbar}"></header>
 <main>
   <h1>Tickets</h1>
+  <div class="alert ok" th:if="${message}" th:text="${message}"></div>
   <div class="chips">
     <a class="chip" th:classappend="${status == null} ? 'active'" th:href="@{/(reporter=${reporter})}">All <b th:text="${total}"></b></a>
     <a class="chip" th:each="s : ${statuses}" th:classappend="${s == status} ? 'active'"

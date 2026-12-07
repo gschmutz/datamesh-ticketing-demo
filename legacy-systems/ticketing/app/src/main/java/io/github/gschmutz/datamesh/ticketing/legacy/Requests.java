@@ -12,6 +12,9 @@ public final class Requests {
                                @NotNull Priority priority,
                                @NotBlank @Size(max = 100) String reporter) {}
 
+    /** Username: lower-case letters, digits, . _ - (upper case is accepted and stored in lower case); the rest is optional. */
+    public record CreatePerson(String username, String firstName, String lastName, String email, String phone) {}
+
     /** Any field may be null = unchanged. An empty-string assignee clears the assignment. */
     public record UpdateTicket(Status status, String assignee, Priority priority) {}
 

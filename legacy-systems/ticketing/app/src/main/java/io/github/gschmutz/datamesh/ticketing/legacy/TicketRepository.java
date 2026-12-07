@@ -49,13 +49,40 @@ public class TicketRepository {
                 List.of());
     }
 
-    /** Id of the named user; the user is created on first use. */
+    private static final RowMapper<Person> PERSON = (ResultSet rs, int i) -> new Person(rs.getLong("usr_id"),
+            rs.getString("usr_nm"), rs.getString("usr_fnm"), rs.getString("usr_lnm"), rs.getString("usr_eml"),
+            rs.getString("usr_tel"));
+    private static final String PERSON_SELECT = "SELECT usr_id, usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel FROM usr";
+
+    /** Id of the user with this (normalized) username; the user is created on first use. */
     private long userId(String name) {
-        return jdbc.sql("SELECT usr_id FROM usr WHERE usr_nm = :n").param("n", name).query(Long.class).optional()
-                .orElseGet(() -> jdbc.sql("INSERT INTO usr(usr_nm) VALUES (:n) ON CONFLICT (usr_nm) DO NOTHING RETURNING usr_id")
-                        .param("n", name).query(Long.class).optional()
-                        .orElseGet(() -> jdbc.sql("SELECT usr_id FROM usr WHERE usr_nm = :n").param("n", name)
+        String n = TicketService.username(name);
+        return jdbc.sql("SELECT usr_id FROM usr WHERE lower(usr_nm) = :n").param("n", n).query(Long.class).optional()
+                .orElseGet(() -> jdbc.sql("INSERT INTO usr(usr_nm) VALUES (:n) ON CONFLICT DO NOTHING RETURNING usr_id")
+                        .param("n", n).query(Long.class).optional()
+                        .orElseGet(() -> jdbc.sql("SELECT usr_id FROM usr WHERE lower(usr_nm) = :n").param("n", n)
                                 .query(Long.class).single()));
+    }
+
+    public Optional<Person> findPerson(String normalizedUsername) {
+        return jdbc.sql(PERSON_SELECT + " WHERE lower(usr_nm) = :n").param("n", normalizedUsername).query(PERSON).optional();
+    }
+
+    /** Case-insensitive substring match over username, first name, last name and email; an empty query matches everybody. */
+    public List<Person> searchPersons(String q, int limit) {
+        String like = "%" + q.toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return jdbc.sql(PERSON_SELECT + " " + """
+                 WHERE lower(usr_nm) LIKE :p ESCAPE '!' OR lower(coalesce(usr_fnm, '')) LIKE :p ESCAPE '!'
+                    OR lower(coalesce(usr_lnm, '')) LIKE :p ESCAPE '!' OR lower(coalesce(usr_eml, '')) LIKE :p ESCAPE '!'
+                 ORDER BY usr_nm LIMIT :limit""").param("p", like).param("limit", limit).query(PERSON).list();
+    }
+
+    public Person insertPerson(String username, Requests.CreatePerson p) {
+        return jdbc.sql("""
+                INSERT INTO usr(usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel) VALUES (:n, :f, :l, :e, :t)
+                RETURNING usr_id, usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel""")
+                .param("n", username).param("f", p.firstName()).param("l", p.lastName())
+                .param("e", p.email()).param("t", p.phone()).query(PERSON).single();
     }
 
     public Ticket insert(Requests.CreateTicket r) {

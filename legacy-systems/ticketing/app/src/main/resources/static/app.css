@@ -58,6 +58,8 @@ td.id{color:var(--muted);font-variant-numeric:tabular-nums}td.title a{font-weigh
 .timeline li{display:flex;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--border)}.timeline li:last-child{border-bottom:0}
 .timeline .avatar{width:2rem;height:2rem;margin:0;flex:none}.timeline .by{font-weight:700}.timeline time{color:var(--muted);font-size:.8rem;margin-left:.5rem}
 .timeline p{margin:.15rem 0 0;white-space:pre-wrap}
+.alert.ok{background:#dcfce722;border-color:#16a34a;color:#16a34a}
+.topbar .btn{margin-left:.5rem}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media (max-width:640px){.cols{grid-template-columns:1fr}.hide-sm{display:none}.actions .assign{margin-left:0;width:100%}.actions .assign input{flex:1;width:auto}}
 .narrow{max-width:38rem}

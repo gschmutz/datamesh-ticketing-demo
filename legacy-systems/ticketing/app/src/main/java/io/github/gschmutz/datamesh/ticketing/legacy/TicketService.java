@@ -53,6 +53,54 @@ public class TicketService {
         return new CreateResult(repo.find(k.ticketId()).orElseThrow(), false);
     }
 
+    private static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("[a-z0-9._-]{1,100}");
+    public static final int MAX_SEARCH_RESULTS = 20;
+
+    /** The username in its stored form: trimmed and lower case. Throws IllegalArgumentException if it is not a valid username. */
+    public static String username(String name) {
+        String n = name == null ? "" : name.trim().toLowerCase();
+        if (!USERNAME.matcher(n).matches()) {
+            throw new IllegalArgumentException("'" + (name == null ? "" : name.trim())
+                    + "' is not a valid username: use 1-100 letters, digits, '.', '_' or '-'");
+        }
+        return n;
+    }
+
+    @Transactional
+    public Person addPerson(Requests.CreatePerson r) {
+        String n = username(r.username());
+        limit("first name", r.firstName(), 100);
+        limit("last name", r.lastName(), 100);
+        limit("email", r.email(), 200);
+        limit("phone", r.phone(), 40);
+        if (repo.findPerson(n).isPresent()) {
+            throw new DuplicateKeyException("Person '" + n + "' already exists (usernames are not case sensitive)");
+        }
+        return repo.insertPerson(n, new Requests.CreatePerson(n, blankToNull(r.firstName()), blankToNull(r.lastName()),
+                blankToNull(r.email()), blankToNull(r.phone())));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Person> searchPersons(String q) {
+        return repo.searchPersons(q == null ? "" : q.trim(), MAX_SEARCH_RESULTS);
+    }
+
+    /** True if somebody with this username exists (the user interface only accepts existing people). */
+    @Transactional(readOnly = true)
+    public boolean personExists(String name) {
+        try {
+            return repo.findPerson(username(name)).isPresent();
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    private static void limit(String field, String value, int max) {
+        if (value != null && value.length() > max) {
+            throw new IllegalArgumentException(field + " must not be longer than " + max + " characters");
+        }
+    }
+
     @Transactional(readOnly = true)
     public Ticket get(long id) {
         return repo.find(id).orElseThrow(() -> new NoSuchElementException("Ticket " + id + " not found"));

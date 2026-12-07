@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New person')}"></head>
+<body>
+<header th:replace="~{fragments :: topbar}"></header>
+<main class="narrow">
+  <a class="crumb" href="/">&larr; All tickets</a>
+  <h1>New person</h1>
+  <form class="card" method="post" action="/persons">
+    <div class="alert" th:if="${error}" th:text="${error}"></div>
+    <label>Username<input name="username" required maxlength="100" pattern="[A-Za-z0-9._-]+" autofocus th:value="${username}"
+        title="Letters, digits, dot, underscore and hyphen. Stored in lower case; must not exist yet."></label>
+    <div class="cols">
+      <label>First name<input name="firstName" maxlength="100" th:value="${firstName}"></label>
+      <label>Last name<input name="lastName" maxlength="100" th:value="${lastName}"></label>
+    </div>
+    <div class="cols">
+      <label>Email<input name="email" type="email" maxlength="200" th:value="${email}"></label>
+      <label>Phone<input name="phone" maxlength="40" th:value="${phone}"></label>
+    </div>
+    <div class="actions"><button class="btn primary">Add person</button><a class="btn" href="/">Cancel</a></div>
+  </form>
+</main>
+</body></html>

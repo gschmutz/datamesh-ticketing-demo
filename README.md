@@ -105,7 +105,7 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 
 ## Demo script
 
-1. **The legacy system.** Open the UI, create a ticket as `frank`. Show it knows nothing about Kafka.
+1. **The legacy system.** Open the UI, create a ticket as `frank`. Show it knows nothing about Kafka. **+ New person** adds a person (username, optional first and last name, email, phone; the username is stored in lower case and must not exist in any case); the reporter, assignee and comment author fields search the existing people as you type (`GET /api/persons?q=`, `POST /api/persons`). The web pages accept only existing people; the REST API still creates a person the first time it sees a valid new username. People cannot be edited or deleted.
 2. **Automatic creation.** `curl -X POST localhost:28800/api/tickets -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' -d '{"title":"VPN down","priority":"HIGH","reporter":"voicebot"}'`. Repeat the same call: HTTP 200 and the same ticket, no duplicate.
 3. **The data product.** In AKHQ open topic `pub.ticketing.ticket.state.v1`: one record per ticket, keyed by ticket id. Open *Schema Registry* to see the Avro schema, and the `priv.ticketing.*` topics to show the private raw change records the adapter works from.
 4. **Contracts.** Show `domains/ticketing/ticket-state`: the ODPS descriptor in `control-ports/` and the two ODCS contracts in `output-ports/`.

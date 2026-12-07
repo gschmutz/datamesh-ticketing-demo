@@ -6,12 +6,13 @@
 <main class="narrow">
   <a class="crumb" href="/">&larr; All tickets</a>
   <h1>New ticket</h1>
+  <div class="alert" th:if="${error}" th:text="${error}"></div>
   <form class="card" method="post" action="/tickets">
     <label>Title<input name="title" required maxlength="200" autofocus></label>
     <label>Description<textarea name="description" rows="5"></textarea></label>
     <div class="cols">
       <label>Priority<select name="priority"><option th:each="p : ${priorities}" th:value="${p}" th:text="${#strings.capitalize(#strings.toLowerCase(p))}" th:selected="${p.name() == 'MEDIUM'}"></option></select></label>
-      <label>Your name<input name="reporter" required maxlength="100"></label>
+      <label>Reporter<input name="reporter" required maxlength="100" list="persons-reporter" data-person autocomplete="off" placeholder="Search for a person"><datalist id="persons-reporter"></datalist></label>
     </div>
     <div class="actions"><button class="btn primary">Create ticket</button><a class="btn" href="/">Cancel</a></div>
   </form>
