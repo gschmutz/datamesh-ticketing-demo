@@ -163,6 +163,14 @@
       {
         "name": "ticketing-read-pii",
         "description": "Sees the personal data (PII) of every person unmasked; without it personal data is masked. Held by no client by default"
+      },
+      {
+        "name": "knowledge-read",
+        "description": "May search the knowledge articles meant for customers (audience public); held by the bot"
+      },
+      {
+        "name": "knowledge-read-internal",
+        "description": "May search public and internal knowledge articles; for people working tickets and their tools"
       }
     ]
   },
@@ -172,7 +180,8 @@
       "enabled": true,
       "serviceAccountClientId": "demo-client",
       "realmRoles": [
-        "ticketing-read-all"
+        "ticketing-read-all",
+        "knowledge-read-internal"
       ]
     },
     {
@@ -180,7 +189,16 @@
       "enabled": true,
       "serviceAccountClientId": "mcp-server",
       "realmRoles": [
-        "ticketing-act-on-behalf"
+        "ticketing-act-on-behalf",
+        "knowledge-read-internal"
+      ]
+    },
+    {
+      "username": "service-account-voicebot",
+      "enabled": true,
+      "serviceAccountClientId": "voicebot",
+      "realmRoles": [
+        "knowledge-read"
       ]
     }
   ]

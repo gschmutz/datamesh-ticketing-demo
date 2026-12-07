@@ -178,3 +178,14 @@ No question was deferred. Ideas set aside during the session, with what would br
 
 * The correction of q5 (Ollama is dense only, keyword side decided in q8) was recorded in the thread of q5 and in the note; it ended without a change of the accepted answer.
 * Not discussed, so not decided: the exact `knowledge-read` role mapping beyond `voicebot`, the retention of deprecated articles before the tombstone, the hit-rate threshold of the golden set, and the number of results a search returns by default.
+
+## Build notes
+
+Where the first build differs from, or adds to, the decisions above:
+
+* **Two roles, not one:** `knowledge-read` shows public articles only (the bot), `knowledge-read-internal` shows public and internal ones (`demo-client`, `mcp-server`). The decision speaks of one role `knowledge-read`; a second role was needed to express "both audiences" in the policy.
+* **Stale articles stay searchable** and come back with `stale: true`; only DRAFT and DEPRECATED articles are left out of the index.
+* **Port 28803** serves REST, the MCP tool (`/mcp`, which also refuses requests without a token with 401) and the search page (`/`). The adapter and the service are two containers of one image.
+* **The deploy needs Ollama:** `deploy.sh` stops when no Ollama answers on `localhost:11434`, and pulls `bge-m3` once.
+* **Hit-rate threshold** of the golden set: 85 %, with 24 questions. All 24 are found in the top three.
+* **`mcp` is pinned below 2.0:** version 2 renamed the FastMCP API this code uses.

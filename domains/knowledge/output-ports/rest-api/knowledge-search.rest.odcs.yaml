@@ -1,0 +1,64 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the rest output port
+apiVersion: v3.2.0
+kind: DataContract
+id: knowledge.knowledge-article.rest
+name: knowledge-article (REST search)
+version: 1.0.0
+status: active
+domain: knowledge
+team:
+  name: knowledge
+dataProduct: knowledge-article
+description:
+  purpose: Find the Knowledge Articles that explain how to solve a problem, described in natural language, for people, bots and AI agents.
+  usage: POST /api/articles/search (query, optional language and tags, limit) and GET /api/articles/{id}; JSON. The same search is available as the MCP tool searchKnowledge on /mcp. A small search page is served at /.
+  limitations: >-
+    Read-only and eventually consistent with the article files (an article is searchable a few seconds after it is published to the topic). Only STABLE articles are
+    searched. Every request needs an OAuth2 access token (client-credentials flow, see roles). An article of an audience the caller may not see is answered like an
+    article that does not exist (404, left out of results); a caller without a knowledge role gets 403; if the access policy cannot be evaluated the answer is 503.
+    Results are ranked by meaning and words together; the score only orders the results. Articles can be past their stale_after date: they are returned with stale
+    true and should be checked before they are relied on. English and German articles are separate articles; a query matches either unless language is given.
+servers:
+  - server: local
+    type: api
+    location: http://localhost:28803/api/articles
+    description: >-
+      Read-only search API over the Qdrant index of the articles; defined by knowledge-search.openapi.yaml in this folder.
+roles:
+  - role: knowledge-consumer
+    access: read
+    description: >-
+      A caller (OAuth2 client of the Keycloak realm ticketing) that presents an access token with the audience ticketing: token endpoint
+      http://localhost:28204/realms/ticketing/protocol/openid-connect/token, grant_type client_credentials. The demo ships demo-client, mcp-server and voicebot.
+  - role: knowledge-read
+    access: read
+    description: >-
+      Realm role of a caller that sees PUBLIC articles only, those that may be told to customers. The demo gives it to voicebot.
+  - role: knowledge-read-internal
+    access: read
+    description: >-
+      Realm role of a caller that sees PUBLIC and INTERNAL articles, for people working tickets and their tools. The demo gives it to demo-client and mcp-server.
+      The rules are the Access Policy policy/knowledge-access.rego, evaluated by Open Policy Agent (ADR 0014).
+schema:
+  - name: Hit
+    logicalType: object
+    physicalType: json
+    description: One matching article, with the section that matched best.
+    properties:
+      - {name: id, logicalType: string, physicalType: string, required: true, primaryKey: true, description: "Path in the bundle without .md"}
+      - {name: title, logicalType: string, physicalType: string, required: true}
+      - {name: description, logicalType: string, physicalType: string, required: false}
+      - {name: language, logicalType: string, physicalType: enum, required: true, description: "en, de"}
+      - {name: audience, logicalType: string, physicalType: enum, required: true, description: "internal, public"}
+      - {name: tags, logicalType: array, physicalType: array, required: true}
+      - {name: section, logicalType: string, physicalType: string, required: true}
+      - {name: snippet, logicalType: string, physicalType: string, required: true}
+      - {name: score, logicalType: number, physicalType: double, required: true}
+      - {name: trust, logicalType: string, physicalType: enum, required: true, description: "human-reviewed, machine-confirmed, unverified"}
+      - {name: stale, logicalType: boolean, physicalType: boolean, required: true, description: Past stale_after}
+slaProperties:
+  - {property: generalAvailability, value: "2026-12-07"}
+customProperties:
+  - {property: access, value: read-only}
+  - {property: consistency, value: eventual}
+  - {property: source, value: knowledge-search.openapi.yaml}

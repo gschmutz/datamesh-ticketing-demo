@@ -1,0 +1,60 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the Kafka output port
+apiVersion: v3.2.0
+kind: DataContract
+id: knowledge.knowledge-article.kafka
+name: knowledge-article (Kafka)
+version: 1.0.0
+status: active
+domain: knowledge
+team:
+  name: knowledge
+dataProduct: knowledge-article
+description:
+  purpose: Latest state of every Knowledge Article, with its Markdown body, for event-driven consumers and for rebuilding the search index.
+  usage: Read from the beginning to rebuild the full current state; the last record per key wins, a null value (tombstone) means the article was withdrawn.
+  limitations: >-
+    Delivery is at-least-once; duplicates are harmless because every record is a full state. Articles of every audience, including internal ones,
+    and drafts and deprecated articles are on the topic: the audience rule (policy/knowledge-access.rego) is applied only by the search port, so only
+    authorized readers of the topic may be given access. An article that is deleted from the bundle is first published with status DEPRECATED and
+    later as a tombstone.
+servers:
+  - server: local
+    type: kafka
+    host: kafka-1:19092
+    format: avro
+    description: >-
+      Topic pub.knowledge.article.state.v1. Log compaction with demo-only aggressive settings. Key: the article id (path in the bundle without .md).
+      Value schema registered in Schema Registry (subject pub.knowledge.article.state.v1-value, compatibility BACKWARD); source: article.avsc.
+schema:
+  - name: ArticleState
+    logicalType: object
+    physicalType: avro
+    description: One record per article.
+    properties:
+      - {name: id, logicalType: string, physicalType: string, required: true, primaryKey: true, description: "Path in the bundle without .md, e.g. en/printers/paper-jam"}
+      - {name: type, logicalType: string, physicalType: string, required: true, description: OKF type}
+      - {name: title, logicalType: string, physicalType: string, required: true}
+      - {name: description, logicalType: string, physicalType: string, required: false}
+      - {name: language, logicalType: string, physicalType: enum, required: true, description: "en, de"}
+      - {name: audience, logicalType: string, physicalType: enum, required: true, description: "INTERNAL, PUBLIC (INTERNAL when the file says nothing)"}
+      - {name: status, logicalType: string, physicalType: enum, required: true, description: "DRAFT, STABLE, DEPRECATED"}
+      - {name: tags, logicalType: array, physicalType: array, required: true}
+      - name: verified
+        logicalType: array
+        physicalType: array
+        required: true
+        description: Who verified the article and when (OKF verified).
+        items:
+          logicalType: object
+          properties:
+            - {name: by, logicalType: string, physicalType: string, required: true, description: "human:<id> for a person"}
+            - {name: at, logicalType: timestamp, physicalType: long, required: true, description: timestamp-millis}
+      - {name: staleAfter, logicalType: timestamp, physicalType: long, required: false, description: timestamp-millis}
+      - {name: supersededBy, logicalType: string, physicalType: string, required: false}
+      - {name: body, logicalType: string, physicalType: string, required: true, description: Markdown without the front matter}
+      - {name: contentHash, logicalType: string, physicalType: string, required: true}
+slaProperties:
+  - {property: generalAvailability, value: "2026-12-07"}
+  - {property: retention, value: unlimited, unit: d, description: "Log compacted: latest record per article is kept forever"}
+customProperties:
+  - {property: deliverySemantics, value: at-least-once, description: "Duplicates allowed"}

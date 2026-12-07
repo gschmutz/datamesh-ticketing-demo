@@ -95,6 +95,14 @@ done
 # chatvoice adapter: build context is the product folder so the Avro schema of the output port is included
 docker build -q -t ticketing/chatvoice-adapter:latest \
   -f domains/chatvoice/conversation-event/processing/adapter/Dockerfile domains/chatvoice/conversation-event > /dev/null
+# knowledge: one image for the adapter and the search service; the build context is the domain folder
+docker build -q -t ticketing/knowledge:latest -f domains/knowledge/processing/service/Dockerfile domains/knowledge > /dev/null
+
+# knowledge embeddings come from a natively installed Ollama (ADR 0014); the model is pulled once
+if ! curl -fsS -m 3 http://localhost:11434/api/tags > /dev/null 2>&1; then
+  echo "FAIL: Ollama is not running on localhost:11434 (the knowledge base needs it; install it from https://ollama.com and start it)"; exit 1
+fi
+curl -fsS http://localhost:11434/api/tags | grep -q '"bge-m3' || { echo ">> Pulling the embedding model bge-m3 (about 1.2 GB, once)"; ollama pull bge-m3; }
 
 # ---- 4. start infrastructure, then everything ----
 # one-time clean reset when the topics still exist under their old names (ADR 0011)

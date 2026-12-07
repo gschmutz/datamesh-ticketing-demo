@@ -1,0 +1,104 @@
+openapi: 3.0.3
+info:
+  title: knowledge-article search
+  version: 1.0.0
+  description: >-
+    Output port knowledge-article-rest of the knowledge-article data product: hybrid (meaning and words) search over the
+    Knowledge Articles, and the full text of one article. Read-only. Every request needs an OAuth2 access token (realm
+    ticketing, audience ticketing). What a caller may see is decided by the Access Policy (policy/knowledge-access.rego):
+    the realm role knowledge-read shows public articles, knowledge-read-internal shows public and internal ones.
+servers:
+  - url: http://localhost:28803
+security:
+  - bearer: []
+paths:
+  /api/articles/search:
+    post:
+      summary: Find the articles that best match a problem described in natural language
+      description: >-
+        The query is matched by meaning (also across English and German) and by words. Only STABLE articles of an audience
+        the caller may see are searched. One result per article, best first; the snippet is its best matching section.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SearchRequest'}
+      responses:
+        '200':
+          description: The matching articles, possibly none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: {type: array, items: {$ref: '#/components/schemas/Hit'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {description: The request is not valid}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/articles/{id}:
+    get:
+      summary: The full text of one article
+      description: The id is the path of the article in the bundle without .md and contains slashes, e.g. en/printers/paper-jam. 404 also when the caller may not see the article.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}, allowReserved: true}
+      responses:
+        '200':
+          description: The article
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Article'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties: {detail: {type: string}, error: {type: string}}
+  schemas:
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query: {type: string, minLength: 1, maxLength: 500, description: The problem in natural language}
+        language: {type: string, enum: [en, de], description: Only articles in this language}
+        tags: {type: array, items: {type: string}, description: Only articles that carry all of these tags}
+        limit: {type: integer, minimum: 1, maximum: 20, default: 5}
+    Hit:
+      type: object
+      required: [id, title, language, audience, tags, section, snippet, score, trust, stale]
+      properties:
+        id: {type: string, example: en/printers/paper-jam}
+        title: {type: string}
+        description: {type: string, nullable: true}
+        language: {type: string, enum: [en, de]}
+        audience: {type: string, enum: [internal, public]}
+        tags: {type: array, items: {type: string}}
+        section: {type: string, description: The section that matched best}
+        snippet: {type: string, description: The start of that section}
+        score: {type: number, description: Rank fusion score; only meaningful for ordering}
+        trust: {type: string, enum: [human-reviewed, machine-confirmed, unverified]}
+        stale: {type: boolean, description: The article is past its stale_after date and should be checked before it is relied on}
+    Article:
+      allOf:
+        - type: object
+          required: [id, title, language, audience, tags, trust, stale, body]
+          properties:
+            id: {type: string}
+            title: {type: string}
+            description: {type: string, nullable: true}
+            language: {type: string, enum: [en, de]}
+            audience: {type: string, enum: [internal, public]}
+            tags: {type: array, items: {type: string}}
+            trust: {type: string, enum: [human-reviewed, machine-confirmed, unverified]}
+            stale: {type: boolean}
+            body: {type: string, description: The Markdown of the article without its front matter}
