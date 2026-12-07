@@ -1,0 +1,30 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the print-job-event data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: devices.print-job-event
+name: print-job-event
+version: 1.0.0
+status: draft
+domain: devices
+team:
+  name: devices
+type: operational
+description:
+  purpose: One immutable fact for every document a person sent to a printer, with the outcome.
+  usage: >-
+    Consume the Kafka topic to see who printed on which printer and whether it worked, for example to find the printers a
+    person used recently. Join it with device-state by the printer's device tag.
+  limitations: >-
+    Records who and when, never what was printed. Contains personal data (the username); no masking is applied to the topic.
+    Only printers are simulated so far.
+tags: [devices, operational, pii, data-mesh-demo]
+outputPorts:
+  - id: devices.print-job-event.kafka
+    name: print-job-event-kafka
+    description: Kafka topic, keyed by the printer's device tag, one Avro record per print job, retained for 7 days.
+    type: kafka
+    version: 1.0.0
+    contractId: devices.print-job-event.kafka
+customProperties:
+  - property: internalTopics
+    value: "priv.devices.* topics are private to the devices domain and not part of this product"

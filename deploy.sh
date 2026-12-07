@@ -107,6 +107,15 @@ until curl -fsS "${CONNECT_URL}/connectors" > /dev/null 2>&1; do sleep 3; done
 until curl -fsS "${SR_URL}/subjects" > /dev/null 2>&1; do sleep 3; done
 cd "${ROOT}"
 
+# The init scripts run only on a fresh PostgreSQL volume: an existing stack gets the print management system applied here
+until docker exec postgresql pg_isready -U postgres > /dev/null 2>&1; do sleep 2; done
+if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_database where datname='printmgmt'")" ]; then
+  echo ">> Creating the legacy print management database and its CDC access"
+  for F in $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2); do
+    docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < "${F}" > /dev/null
+  done
+fi
+
 # ---- 5. Schema Registry settings declared by the products, and the Debezium connectors of the input ports ----
 echo ">> Applying Schema Registry settings"
 python3 deploy/register-schemas.py "${SR_URL}" domains
@@ -143,6 +152,7 @@ Ticketing demo is up:
   MCP server       http://localhost:28801/mcp   (Streamable HTTP, bearer token required)
   Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
   Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
+  Print mgmt (legacy)  psql -h localhost -U printmgmt -d printmgmt  (password: printmgmt); traffic: legacy-systems/printmgmt/simulator/simulate.py
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
   Create-ticket front door  POST http://localhost:28740/create-ticket   (-> priv.ticketing.create-ticket.command.v1, bearer token required)
   AKHQ             http://localhost:28107      (user: admin / password: abc123!)

@@ -158,6 +158,15 @@ when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `pub
 * **Connecting the real bot:** point its webhook at `http://<host>:28741/aristech`. If its payload differs from the sample (`domains/chatvoice/conversation-event/input-ports/bot-webhook/samples`), only `mapping.py` and its tests change.
 * Offline test of the mapping: `cd domains/chatvoice/conversation-event/processing/adapter && python3 -m unittest discover -s tests`. End-to-end against the running stack: `domains/chatvoice/conversation-event/tests/e2e.sh`.
 
+## Devices domain
+
+The `devices` domain draws on a legacy **print management system** (its own PostgreSQL database `printmgmt`, abbreviated names and numeric codes, like the print server and device inventory of a real organisation). Two data products come out of it by change data capture and a Redpanda Connect stream each ([ADR 0013](docs/adr/0013-device-feedback-on-tickets-from-a-device-domain.md)):
+
+* `device-state`: `pub.devices.device.state.v1`, compacted, keyed by the device tag. Status and error codes are decoded (`ERROR`, `PAPER_JAM`, ...).
+* `print-job-event`: `pub.devices.print-job.event.v1`, 7 days, keyed by printer; the username is personal data.
+* **Traffic:** `python3 legacy-systems/printmgmt/simulator/simulate.py` (random jobs and faults), `... jam --printer PRT-2F-01 --user frank`, `... reset`.
+* Offline test of the mappings: `docker run --rm -v "$PWD/domains/devices/device-state/processing:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...` (also for `print-job-event`). End-to-end against the running stack: `domains/devices/tests/e2e.sh`.
+
 ## Data Contract Manager
 
 The platform includes the Data Contract Manager (Entropy Data community edition, enabled with `DATA_CONTRACT_MANAGER_enable` in the Platys `config.yml`, with its own PostgreSQL container). It is the catalogue for the data products (ODPS) and data contracts (ODCS) in `domains/`.
@@ -206,9 +215,11 @@ domains/<domain>/
   commands/<command>/         command interface of a domain (front door, handler, schemas, topics); not a data product
 
 legacy-systems/ticketing/     app, db (legacy schema), simulator (generator)
+legacy-systems/printmgmt/     legacy print management: db (schema), simulator
 legacy-systems/aristech-voicebot/  the external voice bot: only its simulator (fake bot) is ours
 domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket, mcp-server (AI agent interface)
 domains/chatvoice/            conversation-event (webhook -> adapter -> Kafka)
+domains/devices/              device-state, print-job-event (CDC of the legacy print management -> Redpanda Connect -> Kafka)
 deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
 deploy/                       platform glue: docker-compose.override.yml, Keycloak realm, shared Redpanda Connect config, schema registration
 infra/platys/                 Platys config.yml (the generated stack is not versioned)

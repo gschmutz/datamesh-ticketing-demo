@@ -1,0 +1,13 @@
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  # DATA PRODUCT print-job-event: immutable event stream, one event per print job (not compacted)
+  - metadata:
+      name: 'pub.devices.print-job.event.v1'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: delete
+        retention.ms: 604800000   # 7 days, as promised in the data contract

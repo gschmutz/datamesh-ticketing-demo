@@ -1,0 +1,34 @@
+# Processing of the data product print-job-event: turns the raw change records of the legacy print job table
+# into the product's Avro event and publishes it, keyed by the printer's device tag.
+input:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topics: [priv.devices.prn-job.cdc.v1]
+    consumer_group: devices-print-job-event
+    start_from_oldest: true
+
+pipeline:
+  processors:
+    - mapping: |
+        let r = content().parse_json()
+        let errors = {"101": "PAPER_JAM", "102": "TONER_LOW", "103": "TONER_EMPTY", "104": "COVER_OPEN", "105": "NETWORK_UNREACHABLE"}
+        meta printer = $r.prn_nm
+        root = {
+          "jobId": $r.jb_id,
+          "printer": $r.prn_nm,
+          "username": $r.usr_nm,
+          "pages": $r.pg_cnt,
+          "outcome": if $r.ok_flg == "Y" { "PRINTED" } else { "FAILED" },
+          "error": if $r.err_cd == 0 { null } else { $errors.get($r.err_cd.string()).or("UNKNOWN_" + $r.err_cd.string()) },
+          "printedAt": $r.crt_ts.ts_parse("2006-01-02T15:04:05Z07:00").ts_unix_milli()
+        }
+    - schema_registry_encode:
+        url: ${KAFKA_SCHEMA_REGISTRY_URL}
+        subject: pub.devices.print-job.event.v1-value
+        avro_raw_json: true
+
+output:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topic: pub.devices.print-job.event.v1
+    key: '${! meta("printer") }'

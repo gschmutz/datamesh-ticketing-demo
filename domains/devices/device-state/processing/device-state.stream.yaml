@@ -1,0 +1,42 @@
+# Processing of the data product device-state: turns the raw change records of the legacy device table
+# (numeric codes, abbreviated names) into the product's Avro record and publishes it, keyed by the device tag.
+# The meaning of the codes lives here, as it lived in the legacy application.
+input:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topics: [priv.devices.dvc.cdc.v1]
+    consumer_group: devices-device-state
+    start_from_oldest: true
+
+pipeline:
+  processors:
+    - mapping: |
+        let r = content().parse_json()
+        let statuses = {"1": "ONLINE", "2": "OFFLINE", "3": "ERROR", "4": "MAINTENANCE"}
+        let errors = {"101": "PAPER_JAM", "102": "TONER_LOW", "103": "TONER_EMPTY", "104": "COVER_OPEN", "105": "NETWORK_UNREACHABLE"}
+        let ts = "2006-01-02T15:04:05Z07:00"
+        meta tag = $r.dvc_tg
+        root = {
+          "tag": $r.dvc_tg,
+          "type": if $r.dvc_typ == "P" { "PRINTER" } else { "OTHER" },
+          "model": $r.dvc_mdl,
+          "building": $r.bld,
+          "floor": $r.flr,
+          "room": $r.rm,
+          "firmwareVersion": $r.fw_ver,
+          "status": $statuses.get($r.stat_cd.string()).or("ONLINE"),
+          "lastError": if $r.err_cd == 0 { null } else { $errors.get($r.err_cd.string()).or("UNKNOWN_" + $r.err_cd.string()) },
+          "tonerPercent": $r.ton_pct,
+          "lastSeenAt": if $r.seen_ts != null { $r.seen_ts.ts_parse($ts).ts_unix_milli() } else { null },
+          "updatedAt": $r.upd_ts.ts_parse($ts).ts_unix_milli()
+        }
+    - schema_registry_encode:
+        url: ${KAFKA_SCHEMA_REGISTRY_URL}
+        subject: pub.devices.device.state.v1-value
+        avro_raw_json: true
+
+output:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topic: pub.devices.device.state.v1
+    key: '${! meta("tag") }'

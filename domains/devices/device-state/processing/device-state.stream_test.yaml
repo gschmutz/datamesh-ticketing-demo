@@ -1,0 +1,56 @@
+# Offline tests of the mapping (only the first processor; the encoding needs Schema Registry).
+# Run: docker run --rm -v "$PWD:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...
+tests:
+  - name: a printer with a paper jam
+    target_processors: ./device-state.stream.yaml#/pipeline/processors/0
+    input_batch:
+      - content: '{"dvc_id":4,"dvc_tg":"PRT-3F-02","dvc_typ":"P","dvc_mdl":"HP LaserJet Pro M404","bld":"HQ","flr":3,"rm":"3.02","fw_ver":"4.0.1","stat_cd":3,"err_cd":101,"ton_pct":55,"seen_ts":"2026-12-07T08:12:00.123456Z","upd_ts":"2026-12-07T08:12:05.5Z"}'
+    output_batches:
+      - - metadata_equals:
+            tag: PRT-3F-02
+          json_equals:
+            tag: PRT-3F-02
+            type: PRINTER
+            model: HP LaserJet Pro M404
+            building: HQ
+            floor: 3
+            room: "3.02"
+            firmwareVersion: 4.0.1
+            status: ERROR
+            lastError: PAPER_JAM
+            tonerPercent: 55
+            lastSeenAt: 1796631120123
+            updatedAt: 1796631125500
+
+  - name: a healthy printer has no error and unknown codes are kept visible
+    target_processors: ./device-state.stream.yaml#/pipeline/processors/0
+    input_batch:
+      - content: '{"dvc_id":1,"dvc_tg":"PRT-1F-01","dvc_typ":"P","dvc_mdl":null,"bld":null,"flr":null,"rm":null,"fw_ver":null,"stat_cd":1,"err_cd":0,"ton_pct":null,"seen_ts":null,"upd_ts":"2026-12-07T08:00:00Z"}'
+      - content: '{"dvc_id":2,"dvc_tg":"X-1","dvc_typ":"S","stat_cd":9,"err_cd":777,"upd_ts":"2026-12-07T08:00:00Z"}'
+    output_batches:
+      - - json_equals:
+            tag: PRT-1F-01
+            type: PRINTER
+            model: null
+            building: null
+            floor: null
+            room: null
+            firmwareVersion: null
+            status: ONLINE
+            lastError: null
+            tonerPercent: null
+            lastSeenAt: null
+            updatedAt: 1796630400000
+        - json_equals:
+            tag: X-1
+            type: OTHER
+            model: null
+            building: null
+            floor: null
+            room: null
+            firmwareVersion: null
+            status: ONLINE
+            lastError: UNKNOWN_777
+            tonerPercent: null
+            lastSeenAt: null
+            updatedAt: 1796630400000

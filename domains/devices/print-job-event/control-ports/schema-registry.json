@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "pub.devices.print-job.event.v1-value", "compatibility": "BACKWARD", "register": "../output-ports/kafka/print-job-event.avsc"}
+  ]
+}

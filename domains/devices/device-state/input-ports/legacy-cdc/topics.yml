@@ -1,0 +1,13 @@
+# PRIVATE topic of the devices domain: raw change records of the legacy device table written by Debezium
+# (priv.<domain>.<name>.cdc.v<n>, ADR 0011). Not a data product: no contract, outside consumers must not read it.
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  - metadata:
+      name: 'priv.devices.dvc.cdc.v1'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact

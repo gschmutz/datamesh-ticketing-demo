@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "PrintJobEvent",
+  "namespace": "io.github.gschmutz.datamesh.devices",
+  "doc": "One document a person sent to a printer, with the outcome. Records who and when, never what. Key: the device tag of the printer.",
+  "fields": [
+    {"name": "jobId", "type": "long", "doc": "Job id in the print management system"},
+    {"name": "printer", "type": "string", "doc": "Device tag of the printer (the name of its print queue)"},
+    {"name": "username", "type": "string", "doc": "Username of the person who printed; the same username as the ticketing persons (personal data)"},
+    {"name": "pages", "type": "int"},
+    {"name": "outcome", "type": {"type": "enum", "name": "PrintOutcome", "symbols": ["PRINTED", "FAILED"], "default": "PRINTED"}},
+    {"name": "error", "type": ["null", "string"], "default": null, "doc": "Why a job failed: PAPER_JAM, TONER_LOW, TONER_EMPTY, COVER_OPEN, NETWORK_UNREACHABLE or UNKNOWN_<code>; null when it printed"},
+    {"name": "printedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+  ]
+}

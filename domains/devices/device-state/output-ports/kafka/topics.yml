@@ -1,0 +1,12 @@
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+metadata: {}
+items:
+  # DATA PRODUCT device-state: the latest state of every device, log compacted
+  - metadata:
+      name: 'pub.devices.device.state.v1'
+    spec:
+      partitions: 1
+      replicas: 1
+      configs:
+        cleanup.policy: compact

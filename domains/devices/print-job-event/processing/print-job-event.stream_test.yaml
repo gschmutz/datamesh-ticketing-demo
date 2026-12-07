@@ -1,0 +1,27 @@
+# Offline tests of the mapping (only the first processor; the encoding needs Schema Registry).
+# Run: docker run --rm -v "$PWD:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...
+tests:
+  - name: a failed and a successful job
+    target_processors: ./print-job-event.stream.yaml#/pipeline/processors/0
+    input_batch:
+      - content: '{"jb_id":7,"prn_nm":"PRT-3F-02","usr_nm":"frank","pg_cnt":3,"ok_flg":"N","err_cd":101,"crt_ts":"2026-12-07T08:12:00.5Z"}'
+      - content: '{"jb_id":8,"prn_nm":"PRT-3F-03","usr_nm":"grace","pg_cnt":12,"ok_flg":"Y","err_cd":0,"crt_ts":"2026-12-07T08:13:00Z"}'
+    output_batches:
+      - - metadata_equals:
+            printer: PRT-3F-02
+          json_equals:
+            jobId: 7
+            printer: PRT-3F-02
+            username: frank
+            pages: 3
+            outcome: FAILED
+            error: PAPER_JAM
+            printedAt: 1796631120500
+        - json_equals:
+            jobId: 8
+            printer: PRT-3F-03
+            username: grace
+            pages: 12
+            outcome: PRINTED
+            error: null
+            printedAt: 1796631180000
