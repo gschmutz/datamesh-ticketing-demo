@@ -34,6 +34,7 @@ schema:
       - {name: status_code, logicalType: string, physicalType: varchar(12), required: true, description: References status.code}
       - {name: reporter_id, logicalType: integer, physicalType: bigint, required: true, description: References person_masked.id}
       - {name: assignee_id, logicalType: integer, physicalType: bigint, description: References person_masked.id}
+      - {name: device_tag, logicalType: string, physicalType: varchar(40), required: false, description: "Tag of the device the ticket is about (for example PRT-3F-02), typed or linked when the ticket was created. Free text, not validated; may name no known device. Join key to the devices domain."}
       - {name: request_id, logicalType: string, physicalType: varchar(200), unique: true, description: "Idempotency key the ticket was created with (the request id returned by the create-ticket front door). Null if created without a key."}
       - {name: created_at, logicalType: timestamp, physicalType: timestamptz, required: true}
       - {name: updated_at, logicalType: timestamp, physicalType: timestamptz, required: true}

@@ -21,6 +21,7 @@
         {"name": "phone", "type": ["null", "string"], "default": null}
       ]}], "default": null, "doc": "Personal data of the reporter (reporter is the person's username)"},
     {"name": "assigneeDetails", "type": ["null", "PersonDetails"], "default": null, "doc": "Personal data of the assignee"},
+    {"name": "deviceTag", "type": ["null", "string"], "default": null, "doc": "Tag of the device the ticket is about (free text typed or linked when the ticket is created); not validated, may name no known device"},
     {"name": "requestId", "type": ["null", "string"], "default": null, "doc": "Idempotency key the ticket was created with; for tickets created through the create-ticket front door, the request id returned to the caller"},
     {"name": "createdAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
     {"name": "updatedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Latest change to the ticket or its newest comment"},

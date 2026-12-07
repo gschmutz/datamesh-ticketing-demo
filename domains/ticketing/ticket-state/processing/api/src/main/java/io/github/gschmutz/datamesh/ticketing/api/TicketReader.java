@@ -32,7 +32,7 @@ public class TicketReader {
             SELECT t.id, t.title, t.description, t.priority_code, t.status_code, r.username AS reporter, a.username AS assignee,
                    r.first_name AS r_first, r.last_name AS r_last, r.email AS r_email, r.phone AS r_phone,
                    a.first_name AS a_first, a.last_name AS a_last, a.email AS a_email, a.phone AS a_phone,
-                   t.request_id, t.created_at, t.updated_at
+                   t.device_tag, t.request_id, t.created_at, t.updated_at
             FROM ticket t JOIN person r ON r.id = t.reporter_id LEFT JOIN person a ON a.id = t.assignee_id""";
 
     private final JdbcClient jdbc;
@@ -81,7 +81,7 @@ public class TicketReader {
                     return null;
                 }).list();
         return tickets.stream().map(t -> new Ticket(t.id(), t.title(), t.description(), t.priority(), t.status(),
-                t.reporter(), t.assignee(), t.reporterDetails(), t.assigneeDetails(), t.requestId(), t.createdAt(), t.updatedAt(),
+                t.reporter(), t.assignee(), t.reporterDetails(), t.assigneeDetails(), t.deviceTag(), t.requestId(), t.createdAt(), t.updatedAt(),
                 byTicket.getOrDefault(t.id(), List.of()))).toList();
     }
 
@@ -91,7 +91,7 @@ public class TicketReader {
                 rs.getString("assignee"),
                 details(rs.getString("r_first"), rs.getString("r_last"), rs.getString("r_email"), rs.getString("r_phone")),
                 details(rs.getString("a_first"), rs.getString("a_last"), rs.getString("a_email"), rs.getString("a_phone")),
-                rs.getString("request_id"), utc(rs, "created_at"), utc(rs, "updated_at"), List.of());
+                rs.getString("device_tag"), rs.getString("request_id"), utc(rs, "created_at"), utc(rs, "updated_at"), List.of());
     }
 
     /** Null when the read model holds no personal data for the person. */

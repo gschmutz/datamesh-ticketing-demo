@@ -125,10 +125,10 @@ class TicketApiTest {
                 ('bob','Bob','Fischer','bob.fischer@example.com','+41 58 555 10 02'),
                 ('carol',NULL,NULL,NULL,NULL)""").update();
         jdbc.sql("""
-                INSERT INTO ticket(id,title,description,priority_code,status_code,reporter_id,assignee_id,request_id,created_at,updated_at) VALUES
-                (1,'VPN down',NULL,'HIGH','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,'2026-12-01T10:00:00Z','2026-12-01T10:00:00Z'),
-                (2,'Printer offline','floor 3','LOW','RESOLVED',(SELECT id FROM person WHERE username='bob'),(SELECT id FROM person WHERE username='carol'),'req-42','2026-12-01T11:00:00Z','2026-12-01T12:00:00Z'),
-                (3,'Disk full','prod','CRITICAL','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,'2026-12-01T13:00:00Z','2026-12-01T13:00:00Z')""").update();
+                INSERT INTO ticket(id,title,description,priority_code,status_code,reporter_id,assignee_id,device_tag,request_id,created_at,updated_at) VALUES
+                (1,'VPN down',NULL,'HIGH','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,NULL,'2026-12-01T10:00:00Z','2026-12-01T10:00:00Z'),
+                (2,'Printer offline','floor 3','LOW','RESOLVED',(SELECT id FROM person WHERE username='bob'),(SELECT id FROM person WHERE username='carol'),'PRT-3F-02','req-42','2026-12-01T11:00:00Z','2026-12-01T12:00:00Z'),
+                (3,'Disk full','prod','CRITICAL','OPEN',(SELECT id FROM person WHERE username='alice'),NULL,NULL,NULL,'2026-12-01T13:00:00Z','2026-12-01T13:00:00Z')""").update();
         jdbc.sql("""
                 INSERT INTO comment(id,ticket_id,author_id,text,created_at) VALUES
                 (1,2,(SELECT id FROM person WHERE username='carol'),'on it','2026-12-01T11:30:00Z'),
@@ -157,6 +157,8 @@ class TicketApiTest {
         assertThat(t2.get("reporter").asText()).isEqualTo("bob");
         assertThat(t2.get("assignee").asText()).isEqualTo("carol");
         assertThat(t2.get("requestId").asText()).isEqualTo("req-42");
+        assertThat(t2.get("deviceTag").asText()).isEqualTo("PRT-3F-02");
+        assertThat(get("/api/tickets/1").get("deviceTag").isNull()).isTrue();
         assertThat(t2.get("createdAt").asText()).isEqualTo("2026-12-01T11:00:00Z");
         assertThat(t2.get("comments")).hasSize(2);
         assertThat(t2.get("comments").get(0).get("author").asText()).isEqualTo("carol");
@@ -193,13 +195,14 @@ class TicketApiTest {
 
     @Test
     void graphqlReturnsATicketWithCommentsAndOnlyTheRequestedFields() {
-        JsonNode r = graphql("{ ticket(id: 2) { id title status priority assignee requestId comments { author text } } }");
+        JsonNode r = graphql("{ ticket(id: 2) { id title status priority assignee deviceTag requestId comments { author text } } }");
         assertThat(r.has("errors")).isFalse();
         JsonNode t = r.get("data").get("ticket");
         assertThat(t.get("title").asText()).isEqualTo("Printer offline");
         assertThat(t.get("status").asText()).isEqualTo("RESOLVED");
         assertThat(t.get("priority").asText()).isEqualTo("LOW");
         assertThat(t.get("requestId").asText()).isEqualTo("req-42");
+        assertThat(t.get("deviceTag").asText()).isEqualTo("PRT-3F-02");
         assertThat(t.get("comments")).hasSize(2);
         assertThat(t.has("reporter")).isFalse();
     }

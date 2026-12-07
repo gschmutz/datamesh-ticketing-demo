@@ -4,10 +4,10 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 public record Ticket(long id, String title, String description, Priority priority, Status status,
-                     String reporter, String assignee, OffsetDateTime createdAt, OffsetDateTime updatedAt,
+                     String reporter, String assignee, String deviceTag, OffsetDateTime createdAt, OffsetDateTime updatedAt,
                      List<Comment> comments) {
 
     public Ticket withComments(List<Comment> c) {
-        return new Ticket(id, title, description, priority, status, reporter, assignee, createdAt, updatedAt, c);
+        return new Ticket(id, title, description, priority, status, reporter, assignee, deviceTag, createdAt, updatedAt, c);
     }
 }

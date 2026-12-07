@@ -116,6 +116,10 @@ if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_data
   done
 fi
 
+# The device tag of a ticket was added later: an existing database gets the columns here (the init scripts have them for a fresh one)
+docker exec postgresql psql -U postgres -d ticketing -q -c "ALTER TABLE legacy.tkt ADD COLUMN IF NOT EXISTS dvc_tg VARCHAR(40)" \
+  -c "ALTER TABLE readmodel.ticket ADD COLUMN IF NOT EXISTS device_tag VARCHAR(40)" > /dev/null
+
 # ---- 5. Schema Registry settings declared by the products, and the Debezium connectors of the input ports ----
 echo ">> Applying Schema Registry settings"
 python3 deploy/register-schemas.py "${SR_URL}" domains

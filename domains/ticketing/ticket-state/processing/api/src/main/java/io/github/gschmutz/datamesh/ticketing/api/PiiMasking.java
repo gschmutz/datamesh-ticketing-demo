@@ -39,7 +39,7 @@ public class PiiMasking {
     private Ticket mask(Ticket t, Map<String, Map<String, String>> decisions) {
         return new Ticket(t.id(), t.title(), t.description(), t.priority(), t.status(), t.reporter(), t.assignee(),
                 person(t.reporter(), t.reporterDetails(), decisions), person(t.assignee(), t.assigneeDetails(), decisions),
-                t.requestId(), t.createdAt(), t.updatedAt(),
+                t.deviceTag(), t.requestId(), t.createdAt(), t.updatedAt(),
                 t.comments().stream().map(c -> new Ticket.Comment(c.id(), c.author(),
                         person(c.author(), c.authorDetails(), decisions), c.text(), c.createdAt())).toList());
     }

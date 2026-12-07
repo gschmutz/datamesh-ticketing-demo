@@ -10,7 +10,9 @@ public final class Requests {
     public record CreateTicket(@NotBlank @Size(max = 200) String title,
                                String description,
                                @NotNull Priority priority,
-                               @NotBlank @Size(max = 100) String reporter) {}
+                               @NotBlank @Size(max = 100) String reporter,
+                               /** Optional: the tag of the device the ticket is about, for example PRT-3F-02. */
+                               @Size(max = 40) String deviceTag) {}
 
     /** Username: lower-case letters, digits, . _ - (upper case is accepted and stored in lower case); the rest is optional. */
     public record CreatePerson(String username, String firstName, String lastName, String email, String phone) {}

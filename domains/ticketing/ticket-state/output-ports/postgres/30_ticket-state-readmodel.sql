@@ -36,6 +36,7 @@ CREATE TABLE readmodel.ticket (
     status_code   VARCHAR(12)  NOT NULL REFERENCES readmodel.status(code),
     reporter_id   BIGINT       NOT NULL REFERENCES readmodel.person(id),
     assignee_id   BIGINT       REFERENCES readmodel.person(id),
+    device_tag    VARCHAR(40),
     request_id    VARCHAR(200) UNIQUE,
     created_at    TIMESTAMPTZ  NOT NULL,
     updated_at    TIMESTAMPTZ  NOT NULL

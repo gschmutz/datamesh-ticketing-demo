@@ -208,4 +208,28 @@ class TicketApiTest {
         http.postForEntity("/tickets/" + t.get("id") + "/assign", new HttpEntity<>(form, headers), String.class);
         assertThat(http.getForEntity("/api/tickets/" + t.get("id"), Map.class).getBody().get("assignee")).isEqualTo("grace");
     }
+
+    @Test
+    void aTicketCarriesAnOptionalDeviceTagFromTheApiAndTheForm() {
+        var plain = http.postForEntity("/api/tickets", json(BODY, null), Map.class).getBody();
+        assertThat(plain.get("deviceTag")).isNull();
+        var api = http.postForEntity("/api/tickets", json(Map.of("title", "jam", "priority", "LOW", "reporter", "frank",
+                "deviceTag", "  PRT-2F-01 "), null), Map.class).getBody();
+        assertThat(api.get("deviceTag")).isEqualTo("PRT-2F-01");
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("title", "form jam");
+        form.add("priority", "LOW");
+        form.add("reporter", "frank");
+        form.add("device", "PRT-1F-01");
+        http.postForEntity("/tickets", new HttpEntity<>(form, headers), String.class);
+        var all = http.getForEntity("/api/tickets?reporter=frank", java.util.List.class).getBody();
+        assertThat(all).anySatisfy(t -> {
+            var m = (Map<?, ?>) t;
+            if ("form jam".equals(m.get("title"))) assertThat(m.get("deviceTag")).isEqualTo("PRT-1F-01");
+            else throw new AssertionError("other");
+        });
+        assertThat(http.getForEntity("/tickets/new?device=PRT-3F-02", String.class).getBody()).contains("value=\"PRT-3F-02\"");
+    }
 }

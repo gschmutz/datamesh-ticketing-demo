@@ -14,6 +14,7 @@
       <label>Priority<select name="priority"><option th:each="p : ${priorities}" th:value="${p}" th:text="${#strings.capitalize(#strings.toLowerCase(p))}" th:selected="${p.name() == 'MEDIUM'}"></option></select></label>
       <label>Reporter<input name="reporter" required maxlength="100" list="persons-reporter" data-person autocomplete="off" placeholder="Search for a person"><datalist id="persons-reporter"></datalist></label>
     </div>
+    <label>Device tag (optional)<input name="device" maxlength="40" th:value="${device}" placeholder="e.g. PRT-3F-02, the label on the device"></label>
     <div class="actions"><button class="btn primary">Create ticket</button><a class="btn" href="/">Cancel</a></div>
   </form>
 </main>

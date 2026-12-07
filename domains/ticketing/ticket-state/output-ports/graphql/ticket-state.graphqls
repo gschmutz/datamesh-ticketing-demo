@@ -22,6 +22,8 @@ type Ticket {
   reporterDetails: PersonDetails
   "Personal data (PII) of the assignee; masked according to the Access Policy."
   assigneeDetails: PersonDetails
+  "Tag of the device the ticket is about (for example PRT-3F-02), typed or linked when the ticket was created. Free text, not validated; may name no known device. Join key to the devices domain."
+  deviceTag: String
   "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller."
   requestId: String
   createdAt: String!

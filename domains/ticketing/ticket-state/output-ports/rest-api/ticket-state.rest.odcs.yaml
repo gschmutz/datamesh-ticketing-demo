@@ -81,6 +81,7 @@ schema:
           - {name: lastName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: initial}]}
           - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: email}]}
           - {name: phone, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], customProperties: [{property: masking, value: redacted}]}
+      - {name: deviceTag, logicalType: string, physicalType: string, required: false, description: "Tag of the device the ticket is about (for example PRT-3F-02), typed or linked when the ticket was created. Free text, not validated; may name no known device. Join key to the devices domain."}
       - {name: requestId, logicalType: string, physicalType: string, required: false, description: "Idempotency key the ticket was created with; for tickets created via the create-ticket front door, the request id returned to the caller."}
       - {name: createdAt, logicalType: timestamp, physicalType: string, required: true, description: "ISO-8601, UTC"}
       - {name: updatedAt, logicalType: timestamp, physicalType: string, required: true, description: "Latest change to the ticket or its newest comment (ISO-8601, UTC)"}

@@ -192,6 +192,7 @@ public class TicketStateTopology {
         r.put("assignee", nullable(t, "asgn_nm"));
         r.put("reporterDetails", details(schema.getField("reporterDetails").schema(), t, "rptr"));
         r.put("assigneeDetails", t.has("asgn_nm") ? details(schema.getField("assigneeDetails").schema(), t, "asgn") : null);
+        r.put("deviceTag", nullable(t, "dvc_tg"));
         r.put("requestId", null);
         r.put("createdAt", createdAt);
         r.put("updatedAt", updatedAt);

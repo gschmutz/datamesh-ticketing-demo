@@ -30,7 +30,10 @@ public class TicketService {
     }
 
     @Transactional
-    public CreateResult create(Requests.CreateTicket req, String idempotencyKey) {
+    public CreateResult create(Requests.CreateTicket in, String idempotencyKey) {
+        String tag = blankToNull(in.deviceTag());   // the device tag is free text: trimmed, blank means none
+        Requests.CreateTicket req = new Requests.CreateTicket(in.title(), in.description(), in.priority(), in.reporter(),
+                tag == null ? null : tag.trim());
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return new CreateResult(repo.insert(req), true);
         }
@@ -141,7 +144,7 @@ public class TicketService {
     private static String hash(Requests.CreateTicket r) {
         try {
             String canon = String.join("\u0000", r.title(), String.valueOf(r.description()),
-                    r.priority().name(), r.reporter());
+                    r.priority().name(), r.reporter(), String.valueOf(r.deviceTag()));
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canon.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

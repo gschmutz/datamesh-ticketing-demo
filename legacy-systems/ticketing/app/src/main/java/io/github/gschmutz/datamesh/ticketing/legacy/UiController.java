@@ -31,7 +31,8 @@ public class UiController {
     }
 
     @GetMapping("/tickets/new")
-    public String form(Model model) {
+    public String form(@RequestParam(required = false) String device, Model model) {
+        model.addAttribute("device", device);
         model.addAttribute("priorities", Priority.values());
         return "new";
     }
@@ -64,12 +65,13 @@ public class UiController {
 
     @PostMapping("/tickets")
     public String create(@RequestParam String title, @RequestParam(required = false) String description,
-                         @RequestParam Priority priority, @RequestParam String reporter, RedirectAttributes ra) {
+                         @RequestParam Priority priority, @RequestParam String reporter,
+                         @RequestParam(required = false) String device, RedirectAttributes ra) {
         if (!service.personExists(reporter)) {
             ra.addFlashAttribute("error", UNKNOWN_PERSON.formatted(reporter));
             return "redirect:/tickets/new";
         }
-        var t = service.create(new Requests.CreateTicket(title, description, priority, reporter), null).ticket();
+        var t = service.create(new Requests.CreateTicket(title, description, priority, reporter, device), null).ticket();
         return "redirect:/tickets/" + t.id();
     }
 

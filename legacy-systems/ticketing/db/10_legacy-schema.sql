@@ -60,6 +60,7 @@ CREATE TABLE legacy.tkt (
     stat_cd     SMALLINT     NOT NULL REFERENCES legacy.tkt_stat(stat_cd),
     rptr_usr_id BIGINT       NOT NULL REFERENCES legacy.usr(usr_id),
     asgn_usr_id BIGINT       REFERENCES legacy.usr(usr_id),
+    dvc_tg      VARCHAR(40),   -- optional free text: the tag of the device the ticket is about (an existing database needs: ALTER TABLE legacy.tkt ADD COLUMN dvc_tg VARCHAR(40))
     crt_ts      TIMESTAMPTZ  NOT NULL,
     upd_ts      TIMESTAMPTZ  NOT NULL
 );

@@ -13,6 +13,7 @@
       <div><span class="k">Priority</span><span th:replace="~{fragments :: priority(${ticket.priority})}"></span></div>
       <div><span class="k">Reporter</span><span th:replace="~{fragments :: person(${ticket.reporter})}"></span></div>
       <div><span class="k">Assignee</span><span th:replace="~{fragments :: person(${ticket.assignee})}"></span></div>
+      <div th:if="${ticket.deviceTag}"><span class="k">Device</span><span th:text="${ticket.deviceTag}"></span></div>
     </div>
     <p class="desc" th:text="${ticket.description}"></p>
   </div>

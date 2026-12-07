@@ -118,6 +118,7 @@ components:
         assignee: {type: string, nullable: true}
         reporterDetails: {$ref: '#/components/schemas/PersonDetails'}
         assigneeDetails: {$ref: '#/components/schemas/PersonDetails'}
+        deviceTag: {type: string, nullable: true, description: "Tag of the device the ticket is about (for example PRT-3F-02), typed or linked when the ticket was created. Free text, not validated; may name no known device. Join key to the devices domain."}
         requestId:
           type: string
           nullable: true

@@ -33,7 +33,7 @@ public class TicketRepository {
 
     private static final String TICKET_SELECT = """
             SELECT t.tkt_id, t.tkt_ttl, t.tkt_dsc, t.prio_cd, t.stat_cd, r.usr_nm AS rptr_nm, a.usr_nm AS asgn_nm,
-                   t.crt_ts, t.upd_ts
+                   t.dvc_tg, t.crt_ts, t.upd_ts
             FROM tkt t JOIN usr r ON r.usr_id = t.rptr_usr_id LEFT JOIN usr a ON a.usr_id = t.asgn_usr_id""";
 
     private static final RowMapper<Ticket> TICKET = (ResultSet rs, int i) -> mapTicket(rs);
@@ -44,7 +44,7 @@ public class TicketRepository {
     private static Ticket mapTicket(ResultSet rs) throws SQLException {
         return new Ticket(rs.getLong("tkt_id"), rs.getString("tkt_ttl"), rs.getString("tkt_dsc"),
                 PRIORITY_BY_CODE[rs.getInt("prio_cd") - 1], STATUS_BY_CODE[rs.getInt("stat_cd") - 1],
-                rs.getString("rptr_nm"), rs.getString("asgn_nm"),
+                rs.getString("rptr_nm"), rs.getString("asgn_nm"), rs.getString("dvc_tg"),
                 rs.getObject("crt_ts", OffsetDateTime.class), rs.getObject("upd_ts", OffsetDateTime.class),
                 List.of());
     }
@@ -88,10 +88,10 @@ public class TicketRepository {
     public Ticket insert(Requests.CreateTicket r) {
         OffsetDateTime now = OffsetDateTime.now();
         long id = jdbc.sql("""
-                INSERT INTO tkt(tkt_ttl, tkt_dsc, prio_cd, stat_cd, rptr_usr_id, crt_ts, upd_ts)
-                VALUES (:title, :description, :prio, 1, :reporter, :now, :now) RETURNING tkt_id""")
+                INSERT INTO tkt(tkt_ttl, tkt_dsc, prio_cd, stat_cd, rptr_usr_id, dvc_tg, crt_ts, upd_ts)
+                VALUES (:title, :description, :prio, 1, :reporter, :device, :now, :now) RETURNING tkt_id""")
                 .param("title", r.title()).param("description", r.description())
-                .param("prio", prioCd(r.priority())).param("reporter", userId(r.reporter())).param("now", now)
+                .param("prio", prioCd(r.priority())).param("reporter", userId(r.reporter())).param("device", r.deviceTag()).param("now", now)
                 .query(Long.class).single();
         return jdbc.sql(TICKET_SELECT + " WHERE t.tkt_id = :id").param("id", id).query(TICKET).single();
     }

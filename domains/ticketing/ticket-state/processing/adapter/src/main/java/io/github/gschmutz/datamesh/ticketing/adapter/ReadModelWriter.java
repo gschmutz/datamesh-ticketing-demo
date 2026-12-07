@@ -43,17 +43,18 @@ public class ReadModelWriter {
 
         // never let an older replayed state overwrite a newer one
         jdbc.sql("""
-                INSERT INTO ticket(id, title, description, priority_code, status_code, reporter_id, assignee_id, request_id, created_at, updated_at)
-                VALUES (:id, :title, :description, :priority, :status, :reporter, :assignee, :requestId, :createdAt, :updatedAt)
+                INSERT INTO ticket(id, title, description, priority_code, status_code, reporter_id, assignee_id, device_tag, request_id, created_at, updated_at)
+                VALUES (:id, :title, :description, :priority, :status, :reporter, :assignee, :deviceTag, :requestId, :createdAt, :updatedAt)
                 ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
                   priority_code = EXCLUDED.priority_code, status_code = EXCLUDED.status_code,
                   reporter_id = EXCLUDED.reporter_id, assignee_id = EXCLUDED.assignee_id,
+                  device_tag = EXCLUDED.device_tag,
                   request_id = COALESCE(EXCLUDED.request_id, ticket.request_id),
                   updated_at = EXCLUDED.updated_at
                 WHERE ticket.updated_at <= EXCLUDED.updated_at""")
                 .param("id", ticketId).param("title", str(s.get("title"))).param("description", str(s.get("description")))
                 .param("priority", str(s.get("priority"))).param("status", str(s.get("status")))
-                .param("reporter", reporterId).param("assignee", assigneeId).param("requestId", str(s.get("requestId")))
+                .param("reporter", reporterId).param("assignee", assigneeId).param("deviceTag", str(s.get("deviceTag"))).param("requestId", str(s.get("requestId")))
                 .param("createdAt", ts(s.get("createdAt"))).param("updatedAt", ts(s.get("updatedAt"))).update();
 
         @SuppressWarnings("unchecked")
