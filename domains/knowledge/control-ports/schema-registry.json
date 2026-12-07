@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "pub.knowledge.article.state.v1-value", "compatibility": "BACKWARD"}
+  ]
+}

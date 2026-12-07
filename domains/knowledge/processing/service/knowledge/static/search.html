@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Knowledge search</title>
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1d2330}
+ input,select,button,textarea{font:inherit;padding:.4rem .6rem;border:1px solid #b8bfcc;border-radius:6px}
+ button{background:#1f4fd8;color:#fff;border-color:#1f4fd8;cursor:pointer}
+ .row{display:flex;gap:.5rem;margin:.5rem 0}.row input[type=text]{flex:1}
+ .hit{border:1px solid #d7dbe4;border-radius:8px;padding:.7rem 1rem;margin:.8rem 0}
+ .hit h3{margin:0 0 .2rem}.meta{color:#5a6475;font-size:.85rem}
+ .tag{background:#eef1f7;border-radius:4px;padding:0 .4rem;margin-right:.3rem}
+ .warn{color:#a15c00;font-weight:600}pre{white-space:pre-wrap;background:#f6f7fa;padding:.7rem;border-radius:6px}
+ #err{color:#b00020}
+</style></head><body>
+<h1>Knowledge search</h1>
+<p class="meta">Paste an access token (<code>client_credentials</code> grant, realm ticketing); the search shows only the articles its roles allow.</p>
+<textarea id="token" rows="2" style="width:100%" placeholder="access token"></textarea>
+<div class="row"><input type="text" id="q" placeholder="Describe the problem, in English or German">
+<select id="lang"><option value="">any language</option><option>en</option><option>de</option></select>
+<button id="go">Search</button></div>
+<div id="err"></div><div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function call(path,opt){const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json","Authorization":"Bearer "+$("token").value.trim()}});
+ if(!r.ok){throw new Error(r.status+" "+(await r.text()))}return r.json()}
+async function search(){ $("err").textContent="";$("out").innerHTML="";
+ try{const body={query:$("q").value,limit:8};if($("lang").value)body.language=$("lang").value;
+  const d=await call("/api/articles/search",{method:"POST",body:JSON.stringify(body)});
+  $("out").innerHTML=d.results.map(h=>`<div class="hit"><h3><a href="#" data-id="${esc(h.id)}">${esc(h.title)}</a></h3>
+   <div class="meta">${esc(h.language)} · ${esc(h.audience)} · ${esc(h.trust)} ${h.stale?'<span class="warn">· stale, check before relying on it</span>':''} · ${esc(h.id)}</div>
+   <div>${esc(h.snippet)}</div><div class="meta">${h.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}section: ${esc(h.section)}</div></div>`).join("")||"<p>No article found.</p>";
+  document.querySelectorAll("[data-id]").forEach(a=>a.onclick=async e=>{e.preventDefault();
+   try{const x=await call("/api/articles/"+a.dataset.id);a.closest(".hit").insertAdjacentHTML("beforeend","<pre>"+esc(x.body)+"</pre>")}catch(err){$("err").textContent=err.message}});
+ }catch(e){$("err").textContent=e.message}}
+$("go").onclick=search;$("q").onkeydown=e=>{if(e.key==="Enter")search()};
+</script></body></html>

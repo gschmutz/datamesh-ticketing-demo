@@ -2586,7 +2586,7 @@
       #
       # ===== Qdrant (VectorDB) ========
       #
-      QDRANT_enable: false
+      QDRANT_enable: true
       QDRANT_volume_map_data: false
       
       #

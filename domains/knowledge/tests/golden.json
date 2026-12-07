@@ -1,0 +1,176 @@
+[
+  {
+    "q": "I can't log in to the VPN from home, it just hangs and then says connection timed out",
+    "language": "en",
+    "expect": [
+      "en/access/vpn-login-fails",
+      "de/access/vpn-login-fails"
+    ]
+  },
+  {
+    "q": "I forgot my password and can't get into my account, how do I get a new one",
+    "language": "en",
+    "expect": [
+      "en/access/password-reset"
+    ]
+  },
+  {
+    "q": "It says my password has expired when I try to sign in, what now",
+    "language": "en",
+    "expect": [
+      "en/access/password-reset",
+      "de/access/password-reset"
+    ]
+  },
+  {
+    "q": "my printer says paper jam in tray 2 but there is nothing inside",
+    "language": "en",
+    "expect": [
+      "en/printers/paper-jam"
+    ]
+  },
+  {
+    "q": "the printer keeps grinding and stopping halfway through a page",
+    "language": "en",
+    "expect": [
+      "en/printers/paper-jam",
+      "de/printers/paper-jam"
+    ]
+  },
+  {
+    "q": "PRN-0042 shows offline on my laptop but it's switched on",
+    "language": "en",
+    "expect": [
+      "en/printers/printer-offline"
+    ]
+  },
+  {
+    "q": "nothing comes out of the printer and the queue says it is not available",
+    "language": "en",
+    "expect": [
+      "en/printers/printer-offline"
+    ]
+  },
+  {
+    "q": "the printouts are pale with streaks and the display wants me to swap the cartridge",
+    "language": "en",
+    "expect": [
+      "en/printers/low-toner"
+    ]
+  },
+  {
+    "q": "who orders a new cartridge when the printer says toner is almost empty",
+    "language": "en",
+    "expect": [
+      "en/printers/low-toner"
+    ]
+  },
+  {
+    "q": "my second screen flashes on and off every few seconds",
+    "language": "en",
+    "expect": [
+      "en/hardware/monitor-flickers",
+      "de/hardware/monitor-flickers"
+    ]
+  },
+  {
+    "q": "the monitor goes black for a moment and then comes back",
+    "language": "en",
+    "expect": [
+      "en/hardware/monitor-flickers"
+    ]
+  },
+  {
+    "q": "wifi keeps cutting out during video calls in the big conference room",
+    "language": "en",
+    "expect": [
+      "en/network/wifi-meeting-room"
+    ]
+  },
+  {
+    "q": "everybody loses their connection when the whole team comes into the meeting room",
+    "language": "en",
+    "expect": [
+      "en/network/wifi-meeting-room"
+    ]
+  },
+  {
+    "q": "my design tool says the license has run out and opens only in trial mode",
+    "language": "en",
+    "expect": [
+      "en/software/license-expired"
+    ]
+  },
+  {
+    "q": "I get a message that no valid license was found when I start the program",
+    "language": "en",
+    "expect": [
+      "en/software/license-expired"
+    ]
+  },
+  {
+    "q": "I received a file by mail but when I click it nothing happens",
+    "language": "en",
+    "expect": [
+      "en/email/attachments-wont-open"
+    ]
+  },
+  {
+    "q": "Ich komme von zu Hause nicht ins Firmennetz, die Verbindung bricht nach ein paar Sekunden ab",
+    "language": "de",
+    "expect": [
+      "de/access/vpn-login-fails"
+    ]
+  },
+  {
+    "q": "Ich habe mein Passwort vergessen und komme nicht mehr ins Konto",
+    "language": "de",
+    "expect": [
+      "de/access/password-reset",
+      "en/access/password-reset"
+    ]
+  },
+  {
+    "q": "Der Drucker meldet einen Stau, aber ich sehe kein Papier",
+    "language": "de",
+    "expect": [
+      "de/printers/paper-jam"
+    ]
+  },
+  {
+    "q": "Mein Computer sagt, der Drucker sei nicht erreichbar, obwohl er läuft",
+    "language": "de",
+    "expect": [
+      "de/printers/printer-offline",
+      "en/printers/printer-offline"
+    ]
+  },
+  {
+    "q": "Auf dem Display steht, ich soll den Toner wechseln, und die Seiten werden hell",
+    "language": "de",
+    "expect": [
+      "de/printers/low-toner"
+    ]
+  },
+  {
+    "q": "Mein Bildschirm flimmert und wird manchmal kurz schwarz",
+    "language": "de",
+    "expect": [
+      "de/hardware/monitor-flickers"
+    ]
+  },
+  {
+    "q": "Das WLAN im Sitzungszimmer ist langsam und fliegt dauernd raus",
+    "language": "de",
+    "expect": [
+      "de/network/wifi-meeting-room"
+    ]
+  },
+  {
+    "q": "Der Anhang in der E-Mail geht nicht auf, es kommt eine Fehlermeldung",
+    "language": "de",
+    "expect": [
+      "de/email/attachments-wont-open"
+    ]
+  }
+]

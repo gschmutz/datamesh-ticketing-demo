@@ -156,6 +156,61 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # knowledge-article data product (ADR 0014): one image, the adapter publishes the OKF files, the service indexes and searches
+  knowledge-adapter:
+    image: ticketing/knowledge:latest
+    container_name: knowledge-adapter
+    hostname: knowledge-adapter
+    command: ["python", "-m", "knowledge.adapter"]
+    labels:
+      com.platys.name: knowledge-adapter
+      com.platys.description: Publishes the OKF knowledge articles of domains/knowledge/articles to the knowledge-article topic
+    environment:
+      KAFKA_BOOTSTRAP: kafka-1:19092
+      SCHEMA_REGISTRY_URL: http://schema-registry-1:8081
+    volumes:
+      - ../../domains/knowledge/articles:/articles:ro
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      schema-registry-1:
+        condition: service_healthy
+    restart: unless-stopped
+
+  knowledge-service:
+    image: ticketing/knowledge:latest
+    container_name: knowledge-service
+    hostname: knowledge-service
+    labels:
+      com.platys.name: knowledge-service
+      com.platys.description: Indexes the articles in Qdrant and serves the search (REST, MCP, search page)
+      com.platys.webui.title: Knowledge search
+      com.platys.webui.url: http://dataplatform:28803
+    ports:
+      - 28803:8080
+    environment:
+      KAFKA_BOOTSTRAP: kafka-1:19092
+      SCHEMA_REGISTRY_URL: http://schema-registry-1:8081
+      QDRANT_URL: http://qdrant:6333
+      # Ollama runs natively on the host (ADR 0014): on a Mac the container has no GPU
+      OLLAMA_URL: http://host.docker.internal:11434
+      OPA_URL: http://opa:8181
+      AUTH_ISSUER_URI: http://keycloak.platysplatform.io:28204/realms/ticketing
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      schema-registry-1:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      opa:
+        condition: service_started
+    restart: unless-stopped
+
   # topic names are validated with the regex of deploy/topic-naming.env (ADR 0011); deploy.sh loads it into its
   # environment, from where compose takes it (this replaces the permissive default of the Platys service)
   jikkou:

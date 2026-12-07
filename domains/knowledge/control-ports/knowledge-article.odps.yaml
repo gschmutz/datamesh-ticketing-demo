@@ -1,0 +1,36 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the knowledge-article data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: knowledge.knowledge-article
+name: knowledge-article
+version: 1.0.0
+status: active
+domain: knowledge
+team:
+  name: knowledge
+type: operational
+description:
+  purpose: The Knowledge Articles that say how to solve problems, written as OKF Markdown in Git, in English and German, searchable by meaning and by words.
+  usage: >-
+    Search with the REST API or the MCP tool searchKnowledge, or consume the Kafka topic to rebuild the articles or add another index. The caller's roles decide
+    whether it sees public articles only or internal ones as well.
+  limitations: >-
+    Derived from the article files by an adapter that polls the folder; an article is searchable a few seconds after its file changes. Only STABLE articles are
+    searchable. The Kafka topic carries every article of every audience.
+tags: [knowledge, operational, data-mesh-demo]
+outputPorts:
+  - id: knowledge.knowledge-article.kafka
+    name: knowledge-article-kafka
+    description: Log-compacted Kafka topic, keyed by article id, one Avro record per article with its Markdown body.
+    type: kafka
+    version: 1.0.0
+    contractId: knowledge.knowledge-article.kafka
+  - id: knowledge.knowledge-article.rest
+    name: knowledge-article-rest
+    description: Read-only REST search API (and the MCP tool searchKnowledge) over the articles, filtered by the caller's audience.
+    type: rest
+    version: 1.0.0
+    contractId: knowledge.knowledge-article.rest
+customProperties:
+  - property: source
+    value: "OKF v0.3 bundle in domains/knowledge/articles (Git), the source of truth"

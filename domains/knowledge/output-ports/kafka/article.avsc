@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "ArticleState",
+  "namespace": "io.github.gschmutz.datamesh.knowledge",
+  "doc": "Complete latest state of one Knowledge Article, as written in its OKF file. Key: the article id, the path inside the bundle without .md (e.g. en/printers/paper-jam). A tombstone (null value) withdraws the article.",
+  "fields": [
+    {"name": "id", "type": "string", "doc": "Path of the file inside the bundle, without .md; the same path OKF links use"},
+    {"name": "type", "type": "string", "doc": "OKF type, always Article for now"},
+    {"name": "title", "type": "string"},
+    {"name": "description", "type": ["null", "string"], "default": null},
+    {"name": "language", "type": {"type": "enum", "name": "ArticleLanguage", "symbols": ["en", "de"]}},
+    {"name": "audience", "type": {"type": "enum", "name": "ArticleAudience", "symbols": ["INTERNAL", "PUBLIC"], "default": "INTERNAL"}, "doc": "Whom the article may be told to; INTERNAL when the file says nothing"},
+    {"name": "status", "type": {"type": "enum", "name": "ArticleStatus", "symbols": ["DRAFT", "STABLE", "DEPRECATED"], "default": "STABLE"}, "doc": "OKF status. Only STABLE articles are searchable"},
+    {"name": "tags", "type": {"type": "array", "items": "string"}, "default": []},
+    {"name": "verified", "type": {"type": "array", "items": {
+      "type": "record", "name": "Verification", "fields": [
+        {"name": "by", "type": "string", "doc": "Who verified it: human:<id> for a person, anything else for a machine"},
+        {"name": "at", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+      ]}}, "default": [], "doc": "OKF verified list; a human: entry makes the article human-reviewed"},
+    {"name": "staleAfter", "type": ["null", {"type": "long", "logicalType": "timestamp-millis"}], "default": null, "doc": "OKF stale_after: the article should be checked again after this instant"},
+    {"name": "supersededBy", "type": ["null", "string"], "default": null, "doc": "OKF superseded_by: the bundle path of the article that replaces this one"},
+    {"name": "body", "type": "string", "doc": "The Markdown body without the front matter"},
+    {"name": "contentHash", "type": "string", "doc": "SHA-256 of the file, so the adapter publishes only what changed"}
+  ]
+}
