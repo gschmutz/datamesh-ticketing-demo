@@ -1,0 +1,29 @@
+{
+  "name": "employees-outbox-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgresql",
+    "database.port": "5432",
+    "database.user": "debezium",
+    "database.password": "debezium",
+    "database.dbname": "employees",
+    "topic.prefix": "employees.outbox",
+    "plugin.name": "pgoutput",
+    "slot.name": "employees_outbox_slot",
+    "publication.name": "employees_outbox_pub",
+    "publication.autocreate.mode": "disabled",
+    "table.include.list": "hr.outbox",
+    "snapshot.mode": "no_data",
+    "tombstones.on.delete": "false",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "io.debezium.converters.BinaryDataConverter",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.table.field.event.id": "id",
+    "transforms.outbox.table.field.event.key": "event_key",
+    "transforms.outbox.table.field.event.payload": "payload",
+    "transforms.outbox.route.by.field": "event_type",
+    "transforms.outbox.route.topic.replacement": "pub.employees.employee.state.v1"
+  }
+}

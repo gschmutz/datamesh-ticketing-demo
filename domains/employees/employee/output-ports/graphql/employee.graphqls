@@ -1,0 +1,49 @@
+"Read-only access to the employee data product. Personal data is shown as the Access Policy decides."
+type Query {
+  "One employee by username (not case sensitive)."
+  employee(username: String!): Employee
+  "Employees, ordered by username; at most 200 per request (default 50)."
+  employees(filter: EmployeeFilter, limit: Int, offset: Int): [Employee!]!
+}
+
+input EmployeeFilter {
+  department: String
+  location: String
+  active: Boolean
+}
+
+type Employee {
+  id: ID!
+  username: String!
+  "Personal data."
+  firstName: String
+  "Personal data."
+  lastName: String
+  "Personal data."
+  email: String
+  department: String
+  jobTitle: String
+  location: String
+  active: Boolean!
+  "Personal data."
+  phones: [Phone!]!
+  "Personal data."
+  addresses: [Address!]!
+  "ISO-8601"
+  updatedAt: String!
+}
+
+type Phone {
+  number: String
+  "WORK or MOBILE"
+  type: String
+}
+
+type Address {
+  street: String
+  zipCode: String
+  city: String
+  country: String
+  "WORK or HOME"
+  type: String
+}

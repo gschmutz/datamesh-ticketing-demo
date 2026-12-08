@@ -106,6 +106,59 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  employee-master:
+    image: ticketing/employee-master:latest
+    container_name: employee-master
+    hostname: employee-master
+    labels:
+      com.platys.name: employee-master
+      com.platys.description: The employee master, the master of the personal data of the people (REST, no authentication), publishes through a transactional outbox
+    ports:
+      - 28806:8080
+    environment:
+      DB_URL: jdbc:postgresql://postgresql:5432/employees?currentSchema=hr
+      DB_USER: employees
+      DB_PASSWORD: employees
+      SCHEMA_REGISTRY_URL: http://schema-registry-1:8081
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      schema-registry-1:
+        condition: service_healthy
+    restart: unless-stopped
+
+  employee-api:
+    image: ticketing/employee-api:latest
+    container_name: employee-api
+    hostname: employee-api
+    labels:
+      com.platys.name: employee-api
+      com.platys.description: GraphQL output port of the employee data product, and the writer of its read model
+      com.platys.webui.title: GraphiQL (employees)
+      com.platys.webui.url: http://dataplatform:28805/graphiql
+    ports:
+      - 28805:8080
+    environment:
+      DB_URL: jdbc:postgresql://postgresql:5432/employees?currentSchema=readmodel
+      DB_USER: employees_app
+      DB_PASSWORD: employees_app
+      AUTH_ISSUER_URI: http://keycloak.platysplatform.io:28204/realms/ticketing
+      OPA_URL: http://opa:8181
+      KAFKA_BOOTSTRAP: kafka-1:19092
+      SCHEMA_REGISTRY_URL: http://schema-registry-1:8081
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      schema-registry-1:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      opa:
+        condition: service_started
+    restart: unless-stopped
+
   ticketing-adapter:
     image: ticketing/adapter:latest
     container_name: ticketing-adapter

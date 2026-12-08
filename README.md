@@ -82,6 +82,9 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 | Product REST API (`ticket-state`, bearer token) | http://localhost:28802/api/tickets, OpenAPI at http://localhost:28802/ticket-state.openapi.yaml |
 | Product GraphQL API (`ticket-state`) | http://localhost:28802/graphql, GraphiQL UI at http://localhost:28802/graphiql |
 | Knowledge search (`knowledge-article`: REST, MCP at `/mcp`, search page at `/`) | http://localhost:28803, OpenAPI at http://localhost:28803/knowledge-search.openapi.yaml |
+| Device GraphQL (`device`, bearer token) | http://localhost:28804/graphql, GraphiQL at http://localhost:28804/graphiql |
+| Employee GraphQL (`employee`, bearer token) | http://localhost:28805/graphql, GraphiQL at http://localhost:28805/graphiql |
+| Employee master (REST, no authentication) | http://localhost:28806/api/employees |
 | AKHQ (Kafka UI) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Keycloak (admin / `abc123!`) | http://localhost:28204 (realm `ticketing`) |
@@ -98,7 +101,7 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 > curl -H "Authorization: Bearer $TOKEN" localhost:28802/api/tickets
 > ```
 >
-> Clients: `demo-client` (curl, tests), `voicebot`, `mcp-server`, `device-advisor`; the secret of each is `<client>-secret`. Tokens live 5 minutes. In GraphiQL add `{"Authorization": "Bearer <token>"}` on the Headers tab. See [ADR 0009](docs/adr/0009-oauth2-tokens-checked-in-the-services.md).
+> Clients: `demo-client` (curl, tests), `voicebot`, `mcp-server`, `device-advisor`; the secret of each is `<client>-secret`. Tokens live 1 hour. In GraphiQL add `{"Authorization": "Bearer <token>"}` on the Headers tab. See [ADR 0009](docs/adr/0009-oauth2-tokens-checked-in-the-services.md).
 >
 > **Which tickets a caller sees** ([ADR 0010](docs/adr/0010-ticket-access-policy-in-opa-for-a-trusted-subject.md)): the REST and GraphQL APIs ask the platform's Open Policy Agent (policy: [ticket-access.rego](domains/ticketing/ticket-state/output-ports/policy/ticket-access.rego)). `demo-client` has the role `ticketing-read-all` and sees every ticket. `mcp-server` has `ticketing-act-on-behalf`: it names the person it acts for in the header `X-On-Behalf-Of` and sees only the tickets that person reported or is assigned to (no header: no tickets). `voicebot` has no role. Naming a person without the role answers 403; a ticket of someone else answers 404. Try it with the token of `mcp-server`: `curl -H "Authorization: Bearer $TOKEN" -H 'X-On-Behalf-Of: frank' localhost:28802/api/tickets`. The MCP server forwards the `X-On-Behalf-Of` header of its own caller. Test the policy alone: `docker run --rm -v $PWD/domains/ticketing/ticket-state/output-ports/policy:/policy openpolicyagent/opa test /policy`.
 
@@ -172,6 +175,18 @@ The `devices` domain draws on a legacy **print management system** (the schema `
 * **Ticket advisor** ([ADR 0013](docs/adr/0013-device-feedback-on-tickets-from-a-device-domain.md)): the application `domains/ticketing/ticket-advisor` reads `ticket-state`, `device-state` and `print-job-event`, and comments on open tickets that carry a device tag (or mention a printer, when the reporter has recent print jobs) with the device's status and last error, the reporter's own failed jobs on it, the number of other recent tickets naming it and a likely cause, as `device-advisor`. It comments once per ticket and sends the comment through the add-comment front door with its own Keycloak client. Try it: `python3 legacy-systems/printmgmt/simulator/simulate.py jam --printer PRT-2F-01 --user frank`, then create a ticket with device tag `PRT-2F-01` at `http://localhost:28800/tickets/new?device=PRT-2F-01` and open it a few seconds later. Rules test: `cd domains/ticketing/ticket-advisor && mvn test`; end to end: `domains/ticketing/ticket-advisor/tests/e2e.sh`. An existing stack needs the new Keycloak client: recreate the keycloak container (the realm is imported only on its first start).
 * Offline test of the mappings: `docker run --rm -v "$PWD/domains/devices/device/processing:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...`. The policy: `docker run --rm -v $PWD/domains/devices/device/output-ports/policy:/policy openpolicyagent/opa test /policy`. The GraphQL API and its access rules: `cd domains/devices/device/processing/api && mvn test` (Testcontainers). Against the running stack: `domains/devices/device/tests/e2e.sh` (Kafka) and `domains/devices/device/tests/e2e-graphql.sh` (GraphQL). An existing stack needs the new Keycloak roles: recreate the keycloak container.
 
+## Employees domain
+
+The `employees` domain is the **master of the personal data** of the people of the company ([ADR 0016](docs/adr/0016-employee-master-feeds-the-legacy-usr-table.md)). Unlike the other domains it has no legacy system to wrap: its own application, the **employee master** (`domains/employees/employee/processing/master-app`, brought over from the customer data product of `datamesh-demo`), keeps the employees in the schema `hr` of the PostgreSQL database `employees`, and publishes every change through a **transactional outbox** that Debezium sends to Kafka. It offers **one data product, `employee`**, with two output ports:
+
+* Kafka `pub.employees.employee.state.v1`: compacted, keyed by the employee id, one full Avro record per employee (name, email, phones, addresses, department, job title, location, `active`). The username is the identifier the other systems know a person by. The topic carries personal data unmasked.
+* **GraphQL** `http://localhost:28805/graphql` (GraphiQL at `/graphiql`, bearer token needed): `employee(username)` and `employees(filter)`. Work data is open to every caller with a token; personal data follows an Access Policy ([employee-access.rego](domains/employees/employee/output-ports/policy/employee-access.rego)): masked (`F***`, `f***@example.com`, `[REDACTED]`) unless the caller holds `employees-read-pii` (held by no client) or names the employee in `X-On-Behalf-Of` (`mcp-server`), who then sees their own data unmasked.
+
+The employee is the **master of the table `usr`** of the ticketing legacy application: the stream `employee-to-legacy-usr` upserts the first name, last name, email and first phone number by username, never deleting a person, and the legacy application accepts no personal data of its own (adding a person there takes a username only). The legacy seed no longer contains names; the ten seeded employees (`frank` ... `erin`) reach it when `deploy.sh` has the master publish them, and the change flows on to ticket-state through the existing change data capture of `usr`.
+
+* The master's REST API has no authentication (demo): `curl http://localhost:28806/api/employees`, `PUT /api/employees/{username}` creates or replaces an employee (never deleted: set `"active": false`), `POST /api/employees/republish` publishes every employee again.
+* Tests: `cd domains/employees/employee/processing/master-app && mvn test` and `.../processing/api && mvn test` (Testcontainers); the policy `docker run --rm -v $PWD/domains/employees/employee/output-ports/policy:/policy openpolicyagent/opa test /policy`; the mapping into `usr` `docker run --rm -v "$PWD/domains/employees/employee/processing:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/employee-to-legacy-usr.stream_test.yaml`. Against the running stack: `domains/employees/employee/tests/e2e.sh`. An existing stack needs the new Keycloak role `employees-read-pii` (recreate the keycloak container) and a restart of the Redpanda Connect container for the new stream, both done by `deploy.sh` / compose as usual.
+
 ## Data Contract Manager
 
 The platform includes the Data Contract Manager (Entropy Data community edition, enabled with `DATA_CONTRACT_MANAGER_enable` in the Platys `config.yml`, with its own PostgreSQL container). It is the catalogue for the data products (ODPS) and data contracts (ODCS) in `domains/`.
@@ -225,6 +240,7 @@ legacy-systems/aristech-voicebot/  the external voice bot: only its simulator (f
 domains/ticketing/            ticket-state (CDC -> adapter -> Kafka + PostgreSQL), commands/create-ticket and add-comment, mcp-server (AI agent interface), ticket-advisor
 domains/chatvoice/            conversation-event (webhook -> adapter -> Kafka)
 domains/devices/              device (CDC of the legacy print management -> Redpanda Connect -> Kafka, GraphQL over a read model)
+domains/employees/            employee (employee master with a transactional outbox -> Kafka, GraphQL over a read model; feeds legacy.usr)
 deploy.sh                     entry point: copies project files into infra/platys by convention, builds, starts, registers
 deploy/                       platform glue: docker-compose.override.yml, Keycloak realm, shared Redpanda Connect config, schema registration
 infra/platys/                 Platys config.yml (the generated stack is not versioned)

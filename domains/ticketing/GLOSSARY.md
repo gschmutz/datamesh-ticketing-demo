@@ -9,7 +9,7 @@ A tracked request or incident recorded in the ticketing **Legacy System**.
 _Avoid_: Issue, case
 
 **Person**:
-Someone who reports, is assigned to or comments on a **Ticket**, known by a username that is unique regardless of case; the legacy system may also hold their first name, last name, email and phone, which are **Personal Data**. People are added to the **Legacy System** on purpose, or implicitly the first time its REST API meets a new username; they are never edited or removed there. A person is not a **Caller**, and a **Subject** is the username of a person.
+Someone who reports, is assigned to or comments on a **Ticket**, known by a username that is unique regardless of case; the legacy system also holds the first name, last name, email and phone of a person who is an **Employee**, which are **Personal Data**; the **Employee Master** is the master of it and the legacy system receives it, so nobody enters or edits it there. People are added to the **Legacy System** by username, on purpose or implicitly the first time its REST API meets a new username, and are never edited or removed there; one who is no employee keeps only the username. A person is not a **Caller**, and a **Subject** is the username of a person.
 _Avoid_: User, customer, account
 
 **Comment**:

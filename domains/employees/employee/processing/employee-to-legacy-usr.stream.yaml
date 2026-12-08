@@ -1,0 +1,35 @@
+# Processing of the data product employee, towards the legacy ticketing system: the employee is the master of the personal
+# data of a person, the table usr of the legacy system is fed from it (ADR 0016). Upsert by username, not case sensitive:
+# a person the legacy system already knows only by username (it creates those on first use) gets their name, email and
+# phone; nobody is deleted or renamed, tickets refer to usr_id. The first phone number of the employee is used.
+input:
+  kafka_franz:
+    seed_brokers: ["${KAFKA_BOOTSTRAP_SERVERS}"]
+    topics: [pub.employees.employee.state.v1]
+    consumer_group: employees-to-legacy-usr
+    start_from_oldest: true
+
+pipeline:
+  processors:
+    - schema_registry_decode:
+        url: ${KAFKA_SCHEMA_REGISTRY_URL}
+        avro:
+          raw_unions: true
+    - mapping: |
+        root = {
+          "username": this.username.lowercase(),
+          "firstName": this.firstName,
+          "lastName": this.lastName,
+          "email": this.email,
+          "phone": this.phones.index(0).number.catch(null)
+        }
+
+output:
+  sql_raw:
+    driver: postgres
+    dsn: postgres://ticketing:ticketing@postgresql:5432/ticketing?sslmode=disable
+    query: |
+      INSERT INTO legacy.usr(usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (lower(usr_nm)) DO UPDATE
+         SET usr_fnm = EXCLUDED.usr_fnm, usr_lnm = EXCLUDED.usr_lnm, usr_eml = EXCLUDED.usr_eml, usr_tel = EXCLUDED.usr_tel
+    args_mapping: root = [this.username, this.firstName, this.lastName, this.email, this.phone]

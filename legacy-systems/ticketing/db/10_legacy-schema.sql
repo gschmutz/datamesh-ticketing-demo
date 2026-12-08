@@ -13,7 +13,7 @@ CREATE SCHEMA IF NOT EXISTS legacy AUTHORIZATION ticketing;
 
 -- everybody who reports, is assigned to, or comments on a ticket, stored once.
 -- usr_nm is the user name the application knows a person by; fnm/lnm = first/last name, eml = email, tel = phone
--- (personal data, optional: people created on the fly by the application have none).
+-- (personal data, optional: people the application meets on the fly have none until the employee data product delivers them).
 CREATE TABLE legacy.usr (
     usr_id  BIGSERIAL    PRIMARY KEY,
     usr_nm  VARCHAR(100) NOT NULL UNIQUE,
@@ -25,18 +25,8 @@ CREATE TABLE legacy.usr (
 -- usernames are unique regardless of case (the application stores them in lower case; the access policy compares them
 -- case-insensitively). An existing database needs: CREATE UNIQUE INDEX usr_nm_lower_idx ON legacy.usr (lower(usr_nm));
 CREATE UNIQUE INDEX usr_nm_lower_idx ON legacy.usr (lower(usr_nm));
--- the people the simulator and the demo use (the application reuses them by user name)
-INSERT INTO legacy.usr(usr_nm, usr_fnm, usr_lnm, usr_eml, usr_tel) VALUES
-    ('frank', 'Frank', 'Meier',     'frank.meier@example.com',     '+41 79 555 01 11'),
-    ('grace', 'Grace', 'Keller',    'grace.keller@example.com',    '+41 79 555 02 22'),
-    ('heidi', 'Heidi', 'Brunner',   'heidi.brunner@example.com',   '+41 79 555 03 33'),
-    ('ivan',  'Ivan',  'Petrov',    'ivan.petrov@example.com',     '+41 79 555 04 44'),
-    ('judy',  'Judy',  'Steiner',   'judy.steiner@example.com',    '+41 79 555 05 55'),
-    ('alice', 'Alice', 'Baumann',   'alice.baumann@example.com',   '+41 58 555 10 01'),
-    ('bob',   'Bob',   'Fischer',   'bob.fischer@example.com',     '+41 58 555 10 02'),
-    ('carol', 'Carol', 'Weber',     'carol.weber@example.com',     '+41 58 555 10 03'),
-    ('dave',  'Dave',  'Huber',     'dave.huber@example.com',      '+41 58 555 10 04'),
-    ('erin',  'Erin',  'Gerber',    'erin.gerber@example.com',     '+41 58 555 10 05');
+-- The personal data of a person comes from the employee data product (ADR 0016): a stream of the employees domain upserts
+-- the rows of the employees by username. Nothing is seeded here. The application still adds a row by username, on first use.
 
 -- status codes: 1 open, 2 in progress, 3 resolved, 4 closed
 CREATE TABLE legacy.tkt_stat (
