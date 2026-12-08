@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee master</title>
+<style>
+  :root { --ink:#1d2430; --muted:#667085; --line:#d9dee7; --bg:#f5f7fa; --brand:#1f5fbf; --bad:#b42318; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 24px; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header small { color:var(--muted); }
+  main { max-width:1100px; margin:20px auto; padding:0 24px; }
+  .bar { display:flex; gap:12px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  input, select, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input[type=search] { min-width:260px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  button.link { border:0; background:none; color:var(--brand); padding:0 4px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#eef2f7; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  tr.inactive td { color:var(--muted); }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#e7f6ee; color:var(--ok); }
+  .tag.off { background:#fdecea; color:var(--bad); }
+  .muted { color:var(--muted); }
+  dialog { border:1px solid var(--line); border-radius:10px; padding:0; width:min(720px, 94vw); }
+  dialog::backdrop { background:rgba(16,24,40,.45); }
+  form { padding:20px 24px; display:grid; gap:12px; }
+  form h2 { margin:0 0 4px; font-size:17px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+  label input, label select { color:var(--ink); font-size:14px; }
+  fieldset { border:1px solid var(--line); border-radius:8px; padding:8px 12px 12px; margin:0; }
+  legend { font-size:12px; color:var(--muted); padding:0 6px; }
+  .row { display:flex; gap:8px; margin-bottom:6px; }
+  .row input { flex:1; min-width:0; }
+  .actions { display:flex; gap:8px; justify-content:flex-end; align-items:center; }
+  #msg { margin-right:auto; }
+  .error { color:var(--bad); } .ok { color:var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Employee master <small>the master of the personal data of the people</small></h1>
+  <button class="primary" id="new">+ New employee</button>
+</header>
+<main>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Filter by name, username, email, department …">
+    <label style="display:flex;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="onlyActive"> only active</label>
+    <span class="muted" id="count"></span>
+    <button id="republish" title="Publish the state of every employee to Kafka again">Publish all again</button>
+  </div>
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Department / title</th><th>Location</th><th>Status</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="title">Employee</h2>
+    <label>Username <input id="username" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,49}" maxlength="50"
+      title="2 to 50 characters: letters, digits, dot, underscore, hyphen. Stored in lower case and never changed."></label>
+    <div class="cols">
+      <label>First name <input id="firstName" required maxlength="100"></label>
+      <label>Last name <input id="lastName" required maxlength="100"></label>
+    </div>
+    <div class="cols">
+      <label>Email <input id="email" type="email" maxlength="200"></label>
+      <label>Location <input id="location" maxlength="80"></label>
+    </div>
+    <div class="cols">
+      <label>Department <input id="department" maxlength="80"></label>
+      <label>Job title <input id="jobTitle" maxlength="80"></label>
+    </div>
+    <label style="flex-direction:row;display:flex;align-items:center;gap:6px"><input type="checkbox" id="active" checked> Active (untick when the person has left; employees are never deleted)</label>
+    <fieldset><legend>Phone numbers</legend><div id="phones"></div><button type="button" class="link" id="addPhone">+ add phone</button></fieldset>
+    <fieldset><legend>Addresses</legend><div id="addresses"></div><button type="button" class="link" id="addAddress">+ add address</button></fieldset>
+    <div class="actions">
+      <span id="msg"></span>
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+let employees = [], editing = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function api(path, options) {
+  const r = await fetch('/api/employees' + path, options);
+  const body = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+  if (!r.ok) throw new Error(body?.error || ('HTTP ' + r.status));
+  return body;
+}
+
+async function load() {
+  employees = await api('');
+  render();
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase(), only = $('onlyActive').checked;
+  const shown = employees.filter(e => (!only || e.active) &&
+    (!q || [e.username, e.firstName, e.lastName, e.email, e.department, e.jobTitle, e.location].some(v => (v || '').toLowerCase().includes(q))));
+  $('count').textContent = shown.length + ' of ' + employees.length;
+  $('rows').innerHTML = shown.map(e => `<tr class="${e.active ? '' : 'inactive'}">
+      <td><b>${esc(e.username)}</b></td>
+      <td>${esc(e.firstName)} ${esc(e.lastName)}</td>
+      <td>${esc(e.email)}<div class="muted">${e.phones.map(p => esc(p.number)).join(', ')}</div></td>
+      <td>${esc(e.department)}<div class="muted">${esc(e.jobTitle)}</div></td>
+      <td>${esc(e.location)}</td>
+      <td><span class="tag ${e.active ? '' : 'off'}">${e.active ? 'active' : 'left'}</span></td>
+      <td><button class="link" data-edit="${esc(e.username)}">Edit</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">No employees.</td></tr>';
+}
+
+function listRow(container, fields, values) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = fields.map(f => f.select
+      ? `<select data-f="${f.name}">${f.select.map(o => `<option>${o}</option>`).join('')}</select>`
+      : `<input data-f="${f.name}" placeholder="${f.label}" ${f.required ? 'required' : ''} maxlength="${f.max || 120}" style="${f.width ? 'flex:0 0 ' + f.width : ''}">`).join('')
+    + '<button type="button" class="link" title="Remove">✕</button>';
+  fields.forEach(f => { const el = row.querySelector(`[data-f=${f.name}]`); el.value = values?.[f.name] ?? ''; });
+  row.querySelector('button').onclick = () => row.remove();
+  container.appendChild(row);
+}
+const PHONE = [{name:'number', label:'+41 79 000 00 00', required:true, max:40}, {name:'type', select:['', 'WORK', 'MOBILE']}];
+const ADDRESS = [{name:'street', label:'Street', width:'30%'}, {name:'zipCode', label:'Zip', width:'11%', max:20},
+                 {name:'city', label:'City', required:true, max:80}, {name:'country', label:'CH', width:'8%', max:2}, {name:'type', select:['', 'WORK', 'HOME']}];
+const collect = (container, fields) => [...container.children].map(row =>
+  Object.fromEntries(fields.map(f => [f.name, row.querySelector(`[data-f=${f.name}]`).value.trim() || null])));
+
+function open(e) {
+  editing = e;
+  $('title').textContent = e ? 'Edit ' + e.username : 'New employee';
+  $('username').value = e?.username ?? ''; $('username').readOnly = !!e;
+  for (const f of ['firstName', 'lastName', 'email', 'location', 'department', 'jobTitle']) $(f).value = e?.[f] ?? '';
+  $('active').checked = e ? e.active : true;
+  $('phones').innerHTML = ''; $('addresses').innerHTML = '';
+  (e?.phones ?? []).forEach(p => listRow($('phones'), PHONE, p));
+  (e?.addresses ?? []).forEach(a => listRow($('addresses'), ADDRESS, a));
+  $('msg').textContent = ''; $('msg').className = '';
+  $('dlg').showModal();
+}
+
+$('new').onclick = () => open(null);
+$('cancel').onclick = () => $('dlg').close();
+$('addPhone').onclick = () => listRow($('phones'), PHONE);
+$('addAddress').onclick = () => listRow($('addresses'), ADDRESS);
+$('q').oninput = $('onlyActive').onchange = render;
+$('rows').onclick = ev => { const u = ev.target.dataset.edit; if (u) open(employees.find(e => e.username === u)); };
+
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  const username = $('username').value.trim().toLowerCase();
+  if (!editing && employees.some(e => e.username === username)) { $('msg').textContent = 'This username exists: edit that employee instead.'; $('msg').className = 'error'; return; }
+  const body = { firstName: $('firstName').value.trim(), lastName: $('lastName').value.trim(), email: $('email').value.trim() || null,
+    location: $('location').value.trim() || null, department: $('department').value.trim() || null, jobTitle: $('jobTitle').value.trim() || null,
+    active: $('active').checked, phones: collect($('phones'), PHONE), addresses: collect($('addresses'), ADDRESS) };
+  try {
+    await api('/' + encodeURIComponent(username), { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+    $('dlg').close();
+    await load();
+  } catch (e) { $('msg').textContent = e.message; $('msg').className = 'error'; }
+};
+
+$('republish').onclick = async () => {
+  try { const r = await api('/republish', { method: 'POST' }); $('count').textContent = 'published ' + r.published + ' employees to Kafka'; }
+  catch (e) { alert(e.message); }
+};
+
+load().catch(e => { $('rows').innerHTML = `<tr><td colspan="7" class="error">${esc(e.message)}</td></tr>`; });
+</script>
+</body>
+</html>

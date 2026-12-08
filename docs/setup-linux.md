@@ -136,7 +136,7 @@ from step 2) run with `mvn verify`, the OPA policies with `opa test domains -v` 
 | ticket-state REST / GraphiQL | http://localhost:28802/api/tickets, http://localhost:28802/graphiql |
 | Knowledge search | http://localhost:28803 |
 | Device GraphQL | http://localhost:28804/graphql |
-| Employee GraphQL / master REST | http://localhost:28805/graphql, http://localhost:28806/api/employees |
+| Employee GraphQL / master REST | http://localhost:28805/graphql, http://localhost:28806 (web page and REST) |
 | AKHQ (Kafka) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Keycloak | http://keycloak.platysplatform.io:28204 (`admin` / `abc123!`) |
