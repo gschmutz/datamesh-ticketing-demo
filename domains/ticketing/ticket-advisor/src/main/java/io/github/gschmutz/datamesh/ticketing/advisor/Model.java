@@ -16,6 +16,6 @@ public final class Model {
     public record Device(String tag, String model, String building, Integer floor, String room, String firmwareVersion,
                          String status, String lastError, Integer tonerPercent) {}
 
-    /** A print job as on pub.devices.print-job.event.v1. */
-    public record Job(String printer, String username, String outcome, String error, long printedAt) {}
+    /** A print job as on pub.devices.print-job.event.v1; a job may arrive more than once, jobId identifies it. */
+    public record Job(long jobId, String printer, String username, String outcome, String error, long printedAt) {}
 }

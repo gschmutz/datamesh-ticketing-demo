@@ -7,7 +7,7 @@
     "database.port": "5432",
     "database.user": "debezium",
     "database.password": "debezium",
-    "database.dbname": "printmgmt",
+    "database.dbname": "devices",
     "topic.prefix": "devices.dvc",
     "plugin.name": "pgoutput",
     "slot.name": "devices_dvc_slot",

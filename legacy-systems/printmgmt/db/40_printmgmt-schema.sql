@@ -1,5 +1,7 @@
--- Legacy print management system: its own database. Not part of any data product.
--- Copied into the Platys PostgreSQL init folder by deploy.sh (an existing stack gets it applied by deploy.sh as well).
+-- Legacy print management system: the schema pm in the database devices, next to the schema readmodel of the device product
+-- (as the database ticketing holds the schemas legacy and readmodel). Not part of any data product.
+-- The database devices is created by Platys from POSTGRESQL_multiple_databases in config.yml. Copied into the Platys PostgreSQL
+-- init folder by deploy.sh (an existing stack gets it applied by deploy.sh as well).
 -- It stands in for the print server and device inventory of a real organisation (discovery, print server logs).
 -- Deliberately "legacy": abbreviated names and numeric codes, decoded by whoever reads these tables
 -- (dvc = device, prn = printer, jb = job, tg = tag, typ = type, mdl = model, bld = building, flr = floor, rm = room,
@@ -10,8 +12,7 @@ DO $$ BEGIN
     CREATE ROLE printmgmt WITH LOGIN PASSWORD 'printmgmt';
   END IF;
 END $$;
-CREATE DATABASE printmgmt OWNER printmgmt;
-\connect printmgmt
+\connect devices
 
 CREATE SCHEMA pm AUTHORIZATION printmgmt;
 

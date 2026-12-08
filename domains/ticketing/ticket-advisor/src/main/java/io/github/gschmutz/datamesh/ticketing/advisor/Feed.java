@@ -84,7 +84,7 @@ public class Feed implements Runnable {
         switch (r.topic()) {
             case DEVICES -> state.put(new Model.Device(s(v, "tag"), s(v, "model"), s(v, "building"), i(v, "floor"), s(v, "room"),
                     s(v, "firmwareVersion"), s(v, "status"), s(v, "lastError"), i(v, "tonerPercent")));
-            case JOBS -> state.put(new Model.Job(s(v, "printer"), s(v, "username"), s(v, "outcome"), s(v, "error"), (Long) v.get("printedAt")));
+            case JOBS -> state.put(new Model.Job((Long) v.get("jobId"), s(v, "printer"), s(v, "username"), s(v, "outcome"), s(v, "error"), (Long) v.get("printedAt")));
             case TICKETS -> {
                 Set<String> authors = new HashSet<>();
                 for (Object c : (Iterable<?>) v.get("comments")) authors.add(((GenericRecord) c).get("author").toString());
