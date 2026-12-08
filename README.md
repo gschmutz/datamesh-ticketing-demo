@@ -65,7 +65,7 @@ ODCS contract per output port ([Kafka](domains/ticketing/ticket-state/output-por
 
 ## Run it
 
-Requirements: Docker with Compose, JDK 17, Maven, Python 3, [Platys](https://github.com/TrivadisPF/platys).
+Requirements: Docker with Compose, JDK 17, Maven, Python 3, [Platys](https://github.com/TrivadisPF/platys). On a fresh Linux machine, follow [docs/setup-linux.md](docs/setup-linux.md).
 
 ```bash
 ./deploy.sh
