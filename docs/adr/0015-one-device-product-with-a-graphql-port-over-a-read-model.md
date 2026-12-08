@@ -1,0 +1,22 @@
+# The devices domain offers one data product, `device`, with Kafka ports and a GraphQL port
+
+ADR 0013 gave the devices domain two data products, `device-state` and `print-job-event`. They are now **one** data product, `device`, with three output ports: the two Kafka topics (`pub.devices.device.state.v1`, compacted, and `pub.devices.print-job.event.v1`, 7 days), each with its own contract and schema, and a GraphQL port with one contract, `devices.device.graphql`. The topic names, subjects and the two Kafka contracts do not change; only their `dataProduct` is now `device`, and the folders moved from `device-state/` and `print-job-event/` to `device/`.
+
+The reason is the GraphQL port. A caller who asks about a device wants its state and the print jobs sent to it in one query (`device(tag:"PRT-2F-01") { status lastError printJobs(outcome: FAILED) { username error } }`), and that nesting belongs inside one product with one owner and one policy, not across two products. Until now every port of a product carried one dataset in different forms; here two ports carry different datasets. The glossary says so: a **Data Product** is one coherent subject offered through ports that may carry different datasets. ADR 0005 chose a separate product for an event stream (conversation-event); this ADR deliberately departs from that where the two datasets are two views of the same subject.
+
+**The port.** A Spring Boot application (`domains/devices/device/processing/api`) serves `/graphql` (port 28804) and also fills its own read model: a consumer of the two topics upserts into the PostgreSQL database `devices` (schema `readmodel`, tables `device` and `print_job`, DDL in `output-ports/graphql/50_device-readmodel.sql`). Writes are idempotent: a device is replaced only by a record that is not older, a print job is stored once. The API reads from the read model, never from Kafka. The schema is `output-ports/graphql/device.graphqls`; the queries are `device(tag)`, `devices(filter, limit, offset)` and `printJobs(filter, limit, offset)`, with `Device.printJobs` and `PrintJob.device` nested.
+
+**Access.** Devices carry no personal data: any caller with a valid token (audience `ticketing`, ADR 0009) reads them. Print jobs carry the username, which is personal data. The **Access Policy** is a Rego package `devices.access` (`output-ports/policy/device-access.rego`, with `opa test` tests) on the platform's OPA; the API asks it once per request and applies the answer in the SQL query, so paging stays correct:
+* a caller that names a **Subject** in `X-On-Behalf-Of` and holds `ticketing-act-on-behalf` sees only that person's jobs, unmasked; a caller that names one without the role is refused (FORBIDDEN, as in ADR 0010);
+* otherwise the role `devices-read-jobs` sees every job with the username masked (`f***k`), and `devices-read-pii` sees it unmasked; without a role a caller sees no jobs;
+* filtering jobs by username is refused for a caller who sees masked names, because a filter on a masked name would reveal it.
+
+`demo-client` holds `devices-read-jobs`; `devices-read-pii` is held by no client. If OPA cannot be reached no jobs are returned.
+
+* **Considered, two products and a GraphQL port that joins them:** keeps products small, but the join would live in an API owned by neither, and each product would need its own access rules for the same nested query.
+* **Considered, a Kafka Connect JDBC sink for the read model:** no code, but it needs a plugin download and does not decode the Avro enums and optional fields as cleanly as a few lines of upsert.
+* **Considered, the API reading Kafka directly (as the ticket advisor does):** no database, but no paging, filtering or ordering without an index of its own.
+* **Cost, one application writes and reads:** it has one database role with `SELECT`, `INSERT` and `UPDATE` on two tables, where ticket-state keeps writer and reader apart. Splitting them later changes no contract.
+* **Cost, the Kafka topic stays open:** it carries the username unmasked (the limit of ADR 0012), so the GraphQL port's masking protects only that port.
+* **Cost, a product with two lifecycles:** the compacted state and the 7-day event stream have different retention and different personal data; the product descriptor says so.
+* **Not covered:** a REST or SQL port for the device product, writing to devices, and showing the people who may use a printer.

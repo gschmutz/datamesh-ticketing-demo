@@ -1,0 +1,45 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the device data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: devices.device
+name: device
+version: 1.0.0
+status: draft
+domain: devices
+team:
+  name: devices
+type: operational
+description:
+  purpose: "Everything the devices domain knows about devices and their use: the latest state of every device, and one fact for every document a person sent to a printer."
+  usage: >-
+    Query the GraphQL API for a device with its recent print jobs, or consume the Kafka topics: device-state for the latest
+    state of every device (the key is the device tag), print-job-event for the print jobs. Join with tickets by the device tag
+    a ticket carries, and with people by the username of a print job.
+  limitations: >-
+    Only printers are simulated so far. Derived from the legacy print management system by log-based change data capture;
+    the data is eventually consistent and lags the source by a few seconds. A device is shared by many people and has no
+    owner. The product contains personal data: print jobs carry the username (the GraphQL API masks it according to the
+    Access Policy; the Kafka topic carries it unmasked, so access to that topic must be limited).
+tags: [devices, operational, pii, data-mesh-demo]
+outputPorts:
+  - id: devices.device.kafka-device-state
+    name: kafka-device-state
+    description: Log-compacted Kafka topic, keyed by device tag, one Avro record per device with its latest state.
+    type: kafka
+    version: 1.0.0
+    contractId: devices.device-state.kafka
+  - id: devices.device.kafka-print-job-event
+    name: kafka-print-job-event
+    description: Kafka topic, keyed by the printer's device tag, one Avro record per print job, retained for 7 days. Carries the username unmasked.
+    type: kafka
+    version: 1.0.0
+    contractId: devices.print-job-event.kafka
+  - id: devices.device.graphql
+    name: graphql
+    description: Read-only GraphQL API over a read model of both datasets; a device with its print jobs in one query. Print job usernames are masked according to the Access Policy.
+    type: api
+    version: 1.0.0
+    contractId: devices.device.graphql
+customProperties:
+  - property: internalTopics
+    value: "priv.devices.* topics are private to the devices domain and not part of this product"

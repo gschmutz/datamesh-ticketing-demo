@@ -17,7 +17,7 @@ A modern component that turns the output of a **Legacy System** into events and 
 _Avoid_: Connector, integration, wrapper
 
 **Data Product**:
-An operational dataset owned by a **Domain**, offered to consumers through one or more **Output Ports** under a **Data Contract**.
+An operational dataset owned by a **Domain**, offered to consumers through one or more **Output Ports** under a **Data Contract**; it is one coherent subject, and its ports may carry different datasets of that subject (the device product offers the state of every device and the print jobs sent to them).
 _Avoid_: Feed, topic, dataset
 
 **Output Port**:

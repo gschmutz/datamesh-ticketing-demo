@@ -21,6 +21,7 @@
     <module>domains/ticketing/ticket-state/processing/api</module>
     <module>domains/ticketing/commands/create-ticket/handler</module>
     <module>domains/ticketing/ticket-advisor</module>
+    <module>domains/devices/device/processing/api</module>
   </modules>
 
   <properties>

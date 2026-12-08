@@ -89,7 +89,8 @@ for entry in legacy-systems/ticketing/app:legacy-app \
              domains/ticketing/ticket-state/processing/adapter:adapter \
              domains/ticketing/ticket-state/processing/api:ticket-state-api \
              domains/ticketing/commands/create-ticket/handler:command-handler \
-             domains/ticketing/ticket-advisor:ticket-advisor; do
+             domains/ticketing/ticket-advisor:ticket-advisor \
+             domains/devices/device/processing/api:device-api; do
   docker build -q -t "ticketing/${entry#*:}:latest" "${entry%%:*}" > /dev/null
 done
 # chatvoice adapter: build context is the product folder so the Avro schema of the output port is included
@@ -123,6 +124,12 @@ if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_data
   for F in $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2); do
     docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < "${F}" > /dev/null
   done
+fi
+
+# The read model database of the device product (init scripts run on a fresh volume only)
+if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_database where datname='devices'")" ]; then
+  echo ">> Creating the read model database of the device product"
+  docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < domains/devices/device/output-ports/graphql/50_device-readmodel.sql > /dev/null
 fi
 
 # The device tag of a ticket was added later: an existing database gets the columns here (the init scripts have them for a fresh one)
@@ -166,6 +173,7 @@ Ticketing demo is up:
   Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
   Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
   Print mgmt (legacy)  psql -h localhost -U printmgmt -d printmgmt  (password: printmgmt); traffic: legacy-systems/printmgmt/simulator/simulate.py
+  Device GraphQL   http://localhost:28804/graphql        (GraphiQL UI: http://localhost:28804/graphiql, bearer token required)
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
   Create-ticket front door  POST http://localhost:28740/create-ticket   (-> priv.ticketing.create-ticket.command.v1, bearer token required)
   Add-comment front door    POST http://localhost:28742/add-comment     (-> priv.ticketing.add-comment.command.v1, bearer token required)

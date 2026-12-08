@@ -1,5 +1,0 @@
-{
-  "subjects": [
-    {"subject": "pub.devices.device.state.v1-value", "compatibility": "BACKWARD", "register": "../output-ports/kafka/device-state.avsc"}
-  ]
-}

@@ -1,0 +1,83 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the graphql output port of the device product
+apiVersion: v3.2.0
+kind: DataContract
+id: devices.device.graphql
+name: device (GraphQL API)
+version: 1.0.0
+status: draft
+domain: devices
+team:
+  name: devices
+dataProduct: device
+description:
+  purpose: "Latest state of every device and the print jobs sent to them, for applications and tools that want to query them, including a device with its print jobs in one query."
+  usage: POST /graphql with the queries device(tag), devices(filter, limit, offset) and printJobs(filter, limit, offset); Device.printJobs and PrintJob.device are nested. GraphiQL is served at /graphiql.
+  limitations: >-
+    Read-only and eventually consistent with the print management system (the data is served from a read model that lags
+    the source by a few seconds). Results are paged, at most 200 per request. Every request needs an OAuth2 access token
+    (client-credentials flow, see roles). Print jobs name the person who printed: the username is personal data and is shown
+    according to the Access Policy; a caller without a role sees no print jobs, a caller that names a Subject without being
+    allowed to gets a FORBIDDEN error, a filter by username is refused for a caller who sees masked names, and if the policy
+    cannot be evaluated no print jobs are returned. The person is named in the HTTP header X-On-Behalf-Of. Only printers
+    are simulated so far.
+servers:
+  - server: local
+    type: api
+    location: http://localhost:28804/graphql
+    description: >-
+      Read-only GraphQL API over the read model; defined by device.graphqls in this folder.
+roles:
+  - role: devices-consumer
+    access: read
+    description: >-
+      A caller (OAuth2 client of the Keycloak realm ticketing) that presents an access token with the audience ticketing:
+      token endpoint http://localhost:28204/realms/ticketing/protocol/openid-connect/token, grant_type client_credentials.
+      Reads all devices; sees no print jobs without one of the roles below.
+  - role: devices-read-jobs
+    access: read
+    description: >-
+      Realm role of a caller that sees every print job; the username is masked (first and last letter and ***). The demo gives it to demo-client.
+  - role: devices-read-pii
+    access: read
+    description: >-
+      Realm role of a caller that sees every print job with the username unmasked, and may filter by username. Held by no client by default.
+  - role: ticketing-act-on-behalf
+    access: read
+    description: >-
+      Realm role of a caller that may name a Subject in the request header X-On-Behalf-Of and then sees only that person's print jobs,
+      with the username unmasked. The same role and header as for the tickets (ADR 0010). Policy: policy/device-access.rego (ADR 0015).
+
+schema:
+  - name: Device
+    logicalType: object
+    physicalType: json
+    description: One device with its latest state; printJobs nests the print jobs sent to it.
+    properties:
+      - {name: tag, logicalType: string, physicalType: string, required: true, primaryKey: true, description: "Label on the device and name of its print queue, for example PRT-3F-02"}
+      - {name: type, logicalType: string, physicalType: enum, required: true, description: "PRINTER or OTHER"}
+      - {name: model, logicalType: string, physicalType: string, required: false}
+      - {name: building, logicalType: string, physicalType: string, required: false}
+      - {name: floor, logicalType: integer, physicalType: int, required: false}
+      - {name: room, logicalType: string, physicalType: string, required: false}
+      - {name: firmwareVersion, logicalType: string, physicalType: string, required: false}
+      - {name: status, logicalType: string, physicalType: enum, required: true, description: "ONLINE, OFFLINE, ERROR, MAINTENANCE"}
+      - {name: lastError, logicalType: string, physicalType: string, required: false, description: "PAPER_JAM, TONER_LOW, TONER_EMPTY, COVER_OPEN, NETWORK_UNREACHABLE or UNKNOWN_<code>; null when there is none"}
+      - {name: tonerPercent, logicalType: integer, physicalType: int, required: false}
+      - {name: lastSeenAt, logicalType: timestamp, physicalType: string, required: false, description: "ISO-8601, UTC"}
+      - {name: updatedAt, logicalType: timestamp, physicalType: string, required: true, description: "Latest change to the device record; ISO-8601, UTC"}
+      - {name: printJobs, logicalType: array, physicalType: array, required: true, description: "Print jobs on this device, newest first, under the Access Policy; arguments outcome and limit"}
+  - name: PrintJob
+    logicalType: object
+    physicalType: json
+    description: One print job, the same facts as the Kafka record, with the device it was sent to.
+    properties:
+      - {name: jobId, logicalType: integer, physicalType: int64, required: true, primaryKey: true}
+      - {name: printer, logicalType: string, physicalType: string, required: true, description: "Device tag of the printer"}
+      - {name: username, logicalType: string, physicalType: string, required: true, classification: restricted, tags: [pii], description: "Who printed; masked according to the Access Policy"}
+      - {name: pages, logicalType: integer, physicalType: int, required: true}
+      - {name: outcome, logicalType: string, physicalType: enum, required: true, description: "PRINTED or FAILED"}
+      - {name: error, logicalType: string, physicalType: string, required: false}
+      - {name: printedAt, logicalType: timestamp, physicalType: string, required: true, description: "ISO-8601, UTC"}
+      - {name: device, logicalType: object, physicalType: object, required: false, description: "The device it was sent to; null if the tag is not in the inventory"}
+slaProperties:
+  - {property: latency, value: 10, unit: s, description: "Typical lag behind the print management system"}

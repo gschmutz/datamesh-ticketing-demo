@@ -171,6 +171,14 @@
       {
         "name": "knowledge-read-internal",
         "description": "May search public and internal knowledge articles; for people working tickets and their tools"
+      },
+      {
+        "name": "devices-read-jobs",
+        "description": "May read the print jobs of every person through the GraphQL output port of the device product; usernames are masked"
+      },
+      {
+        "name": "devices-read-pii",
+        "description": "Sees the usernames of print jobs unmasked. Held by no client by default"
       }
     ]
   },
@@ -181,7 +189,8 @@
       "serviceAccountClientId": "demo-client",
       "realmRoles": [
         "ticketing-read-all",
-        "knowledge-read-internal"
+        "knowledge-read-internal",
+        "devices-read-jobs"
       ]
     },
     {
