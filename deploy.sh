@@ -132,6 +132,7 @@ fi
 # The read model database of the device product (init scripts run on a fresh volume only)
 if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_database where datname='devices'")" ]; then
   echo ">> Creating the read model database of the device product"
+  docker exec postgresql psql -U postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE devices" > /dev/null
   docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < domains/devices/device/output-ports/graphql/50_device-readmodel.sql > /dev/null
 fi
 

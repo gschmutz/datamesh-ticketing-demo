@@ -2839,9 +2839,10 @@
       POSTGRESQL_user: postgres
       POSTGRESQL_password: abc123!
       POSTGRESQL_schema: legacy
-      POSTGRESQL_multiple_databases: ticketing
-      POSTGRESQL_multiple_users: ticketing
-      POSTGRESQL_multiple_passwords: ticketing
+      # ticketing: the legacy ticketing system and the read model of ticket-state; devices: the read model of the device product (ADR 0015)
+      POSTGRESQL_multiple_databases: ticketing,devices
+      POSTGRESQL_multiple_users: ticketing,devices
+      POSTGRESQL_multiple_passwords: ticketing,devices
       POSTGRESQL_multiple_addl_roles: ''
       POSTGRESQL_multiple_schemas: ''
       # one of the valid Postgresql wal_levels: "replica", "minimal", "logical". Use logical if you want to work with Debezium.
