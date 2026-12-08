@@ -207,8 +207,8 @@ curl -s localhost:28802/api/tickets -H "Authorization: Bearer $ACT_TOKEN" -H "X-
 ### GraphQL
 
 `POST /graphql`, queries `ticket(id)` and `tickets(filter, limit, offset)`.
-The filter takes `status`, `reporter`, `assignee`, `requestId`. GraphiQL is
-served at `http://localhost:28802/graphiql`. Ids are strings in GraphQL.
+The filter takes `status`, `reporter`, `assignee`, `requestId`. Ids are
+strings in GraphQL.
 
 ```sh
 curl -s -X POST localhost:28802/graphql -H "Authorization: Bearer $TOKEN" \
@@ -217,6 +217,42 @@ curl -s -X POST localhost:28802/graphql -H "Authorization: Bearer $TOKEN" \
 ```
 
 Use GraphQL when you want only some fields; use REST for simple lists.
+
+#### Try it in GraphiQL
+
+GraphiQL is a browser page for writing and running queries, with the schema
+and field docs on the side. Open <http://localhost:28802/graphiql>
+(it redirects to `/graphiql?path=/graphql`).
+
+The page itself needs no token, but **every query does**, so add the token
+once:
+
+1. Get a token as shown above and print it: `echo $TOKEN`.
+2. In GraphiQL open the **Headers** tab at the bottom of the editor and enter
+
+   ```json
+   {"Authorization": "Bearer <paste the token here>"}
+   ```
+
+   To see what a person sees, use the token of `mcp-server` and add
+   `"X-On-Behalf-Of": "frank"`.
+3. Write a query and press the play button (or Ctrl+Enter):
+
+   ```graphql
+   {
+     tickets(filter: {status: OPEN}, limit: 5) {
+       id
+       title
+       deviceTag
+       reporterDetails { firstName email phone }
+       comments { author text }
+     }
+   }
+   ```
+
+Press Ctrl+Space in the editor for field suggestions, and open the
+**Documentation** (book icon) to browse the types. Tokens expire after a
+few minutes: if every query suddenly answers 401, paste a fresh one.
 
 ### Errors
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Traffic generator for the legacy print management system (standard library only, needs Docker).
 
-It writes straight into the legacy database (container "postgresql"), as the print server and the device
+It writes straight into the legacy schema pm (database devices, container "postgresql"), as the print server and the device
 discovery would: print jobs, and changes to a device's status, error code and toner level.
 
 Examples:
@@ -21,7 +21,7 @@ ERRORS = {"jam": 101, "toner-low": 102, "toner-empty": 103, "cover-open": 104, "
 
 
 def sql(statement):
-    r = subprocess.run(["docker", "exec", "-i", "postgresql", "psql", "-U", "printmgmt", "-d", "printmgmt",
+    r = subprocess.run(["docker", "exec", "-i", "postgresql", "psql", "-U", "printmgmt", "-d", "devices",
                         "-v", "ON_ERROR_STOP=1", "-tA"], input=statement, capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(r.stderr.strip() or "psql failed")

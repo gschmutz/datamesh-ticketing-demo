@@ -120,21 +120,25 @@ until curl -fsS "${CONNECT_URL}/connectors" > /dev/null 2>&1; do sleep 3; done
 until curl -fsS "${SR_URL}/subjects" > /dev/null 2>&1; do sleep 3; done
 cd "${ROOT}"
 
-# The init scripts run only on a fresh PostgreSQL volume: an existing stack gets the print management system applied here
+# The init scripts run only on a fresh PostgreSQL volume: an existing stack gets the database devices (read model of the device
+# product, and the legacy print management system as its schema pm) applied here
 until docker exec postgresql pg_isready -U postgres > /dev/null 2>&1; do sleep 2; done
-if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_database where datname='printmgmt'")" ]; then
-  echo ">> Creating the legacy print management database and its CDC access"
-  for F in $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2); do
-    docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < "${F}" > /dev/null
-  done
+PSQL="docker exec postgresql psql -U postgres -tA"
+apply() { for F in "$@"; do docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < "${F}" > /dev/null; done; }
+if [ -z "$(${PSQL} -c "select 1 from pg_database where datname='devices'")" ]; then
+  echo ">> Creating the database devices"
+  ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE devices" > /dev/null
 fi
-
-# The read model database of the device product (init scripts run on a fresh volume only)
-if [ -z "$(docker exec postgresql psql -U postgres -tA -c "select 1 from pg_database where datname='devices'")" ]; then
-  echo ">> Creating the read model database of the device product"
-  docker exec postgresql psql -U postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE devices" > /dev/null
-  docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < domains/devices/device/output-ports/graphql/50_device-readmodel.sql > /dev/null
+if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata where schema_name='readmodel'")" ]; then
+  echo ">> Creating the read model of the device product"
+  apply domains/devices/device/output-ports/graphql/50_device-readmodel.sql
 fi
+if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata where schema_name='pm'")" ]; then
+  echo ">> Creating the legacy print management system and its CDC access"
+  apply $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+fi
+# one-time: the print management system used to live in its own database printmgmt
+CONNECT_URL=${CONNECT_URL} deploy/migrate-printmgmt-into-devices.sh
 
 # The device tag of a ticket was added later: an existing database gets the columns here (the init scripts have them for a fresh one)
 docker exec postgresql psql -U postgres -d ticketing -q -c "ALTER TABLE legacy.tkt ADD COLUMN IF NOT EXISTS dvc_tg VARCHAR(40)" \

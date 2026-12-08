@@ -23,6 +23,7 @@ public class State implements Knowledge {
     public void put(Model.Job j) {
         jobs.compute(j.username().toLowerCase(Locale.ROOT), (u, l) -> {
             List<Model.Job> n = l == null ? new ArrayList<>() : new ArrayList<>(l);
+            n.removeIf(o -> o.jobId() == j.jobId());   // delivery is at least once: a job seen again replaces itself
             n.add(j);
             n.sort(Comparator.comparingLong(Model.Job::printedAt).reversed());
             return n.size() > 200 ? new ArrayList<>(n.subList(0, 200)) : n;

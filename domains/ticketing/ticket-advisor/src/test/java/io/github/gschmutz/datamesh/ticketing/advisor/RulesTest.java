@@ -28,8 +28,10 @@ class RulesTest {
         return new Model.Ticket(id, title, null, status, reporter, tag, authors, NOW.minus(Duration.ofHours(1)).toEpochMilli());
     }
 
+    private long nextJob = 1;
+
     private Model.Job job(String printer, String user, String outcome, String error, Duration ago) {
-        return new Model.Job(printer, user, outcome, error, NOW.minus(ago).toEpochMilli());
+        return new Model.Job(nextJob++, printer, user, outcome, error, NOW.minus(ago).toEpochMilli());
     }
 
     @Test
@@ -90,6 +92,15 @@ class RulesTest {
         state.put(new Model.Device("PRT-1F-01", "HP LaserJet", "HQ", 1, "1.04", "4.1.2", "ONLINE", "TONER_LOW", 8));
         String c = rules.advise(ticket(1, "x", "OPEN", "frank", "PRT-1F-01", List.of()), NOW).orElseThrow();
         assertTrue(c.contains("Toner: 8 percent (low)") && c.contains("nearly empty"), c);
+    }
+
+    @Test
+    void aPrintJobThatArrivesTwiceIsCountedOnce() {
+        var failed = new Model.Job(77, "PRT-2F-01", "frank", "FAILED", "PAPER_JAM", NOW.minus(Duration.ofHours(2)).toEpochMilli());
+        state.put(failed);
+        state.put(failed);
+        String c = rules.advise(ticket(1, "x", "OPEN", "frank", "PRT-2F-01", List.of()), NOW).orElseThrow();
+        assertTrue(c.contains("1 failed") && !c.contains("2 failed"), c);
     }
 
     @Test

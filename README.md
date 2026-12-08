@@ -163,7 +163,7 @@ when the bot sends a placeholder id, sets `channel=VOICE`, and publishes to `pub
 
 ## Devices domain
 
-The `devices` domain draws on a legacy **print management system** (its own PostgreSQL database `printmgmt`, abbreviated names and numeric codes, like the print server and device inventory of a real organisation). It offers **one data product, `device`** ([ADR 0015](docs/adr/0015-one-device-product-with-a-graphql-port-over-a-read-model.md), which refines [ADR 0013](docs/adr/0013-device-feedback-on-tickets-from-a-device-domain.md)), filled by change data capture and a Redpanda Connect stream per dataset, with three output ports:
+The `devices` domain draws on a legacy **print management system** (the schema `pm` of the PostgreSQL database `devices`, next to the `readmodel` schema of the product, as `ticketing` holds `legacy` and `readmodel`; abbreviated names and numeric codes, like the print server and device inventory of a real organisation). It offers **one data product, `device`** ([ADR 0015](docs/adr/0015-one-device-product-with-a-graphql-port-over-a-read-model.md), which refines [ADR 0013](docs/adr/0013-device-feedback-on-tickets-from-a-device-domain.md)), filled by change data capture and a Redpanda Connect stream per dataset, with three output ports:
 
 * Kafka `pub.devices.device.state.v1`: compacted, keyed by the device tag. Status and error codes are decoded (`ERROR`, `PAPER_JAM`, ...).
 * Kafka `pub.devices.print-job.event.v1`: 7 days, keyed by printer; the username is personal data and unmasked on the topic.
