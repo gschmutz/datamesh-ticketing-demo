@@ -47,8 +47,9 @@ Get a token as in the README (`demo-client`) and send it as `Authorization: Bear
 
 ## 3. Changing employees (the master)
 
-The employee master has a REST API on `http://localhost:28806` (no
-authentication, demo only):
+The employee master has a web page on `http://localhost:28806` to list, filter,
+add and edit employees (a person who left is unticked as active, never deleted),
+and a REST API under `/api/employees` (no authentication, demo only):
 
 ```bash
 curl http://localhost:28806/api/employees

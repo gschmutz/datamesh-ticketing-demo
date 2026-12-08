@@ -84,7 +84,7 @@ images, starts everything with `docker compose up -d`, and registers the Debeziu
 | Knowledge search (`knowledge-article`: REST, MCP at `/mcp`, search page at `/`) | http://localhost:28803, OpenAPI at http://localhost:28803/knowledge-search.openapi.yaml |
 | Device GraphQL (`device`, bearer token) | http://localhost:28804/graphql, GraphiQL at http://localhost:28804/graphiql |
 | Employee GraphQL (`employee`, bearer token) | http://localhost:28805/graphql, GraphiQL at http://localhost:28805/graphiql |
-| Employee master (REST, no authentication) | http://localhost:28806/api/employees |
+| Employee master (web page to manage employees; REST, no authentication) | http://localhost:28806 (REST: /api/employees) |
 | AKHQ (Kafka UI) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Keycloak (admin / `abc123!`) | http://localhost:28204 (realm `ticketing`) |
@@ -184,7 +184,7 @@ The `employees` domain is the **master of the personal data** of the people of t
 
 The employee is the **master of the table `usr`** of the ticketing legacy application: the stream `employee-to-legacy-usr` upserts the first name, last name, email and first phone number by username, never deleting a person, and the legacy application accepts no personal data of its own (adding a person there takes a username only). The legacy seed no longer contains names; the ten seeded employees (`frank` ... `erin`) reach it when `deploy.sh` has the master publish them, and the change flows on to ticket-state through the existing change data capture of `usr`.
 
-* The master's REST API has no authentication (demo): `curl http://localhost:28806/api/employees`, `PUT /api/employees/{username}` creates or replaces an employee (never deleted: set `"active": false`), `POST /api/employees/republish` publishes every employee again.
+* The master has a small web page, `http://localhost:28806`, to list, filter, add and edit employees (and set one inactive). Its REST API has no authentication (demo): `curl http://localhost:28806/api/employees`, `PUT /api/employees/{username}` creates or replaces an employee (never deleted: set `"active": false`), `POST /api/employees/republish` publishes every employee again.
 * Tests: `cd domains/employees/employee/processing/master-app && mvn test` and `.../processing/api && mvn test` (Testcontainers); the policy `docker run --rm -v $PWD/domains/employees/employee/output-ports/policy:/policy openpolicyagent/opa test /policy`; the mapping into `usr` `docker run --rm -v "$PWD/domains/employees/employee/processing:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/employee-to-legacy-usr.stream_test.yaml`. Against the running stack: `domains/employees/employee/tests/e2e.sh`. An existing stack needs the new Keycloak role `employees-read-pii` (recreate the keycloak container) and a restart of the Redpanda Connect container for the new stream, both done by `deploy.sh` / compose as usual.
 
 ## Data Contract Manager

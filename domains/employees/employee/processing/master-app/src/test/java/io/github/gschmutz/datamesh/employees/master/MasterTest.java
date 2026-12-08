@@ -126,4 +126,11 @@ class MasterTest {
         assertThat((Integer) r.get("published")).isGreaterThanOrEqualTo(10);
         assertThat(jdbc.sql("SELECT count(*) FROM outbox").query(Long.class).single()).isZero();
     }
+
+    @Test
+    void theManagementPageIsServed() {
+        var page = new TestRestTemplate().getForEntity(url("/"), String.class);
+        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getBody()).contains("Employee master").contains("/api/employees");
+    }
 }
