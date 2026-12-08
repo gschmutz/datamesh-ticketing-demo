@@ -141,6 +141,17 @@ TOKEN=$(curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect
   | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
 ```
 
+A second token, `ACT_TOKEN`, is for a caller that acts on behalf of a person
+(the client `mcp-server`, role `ticketing-act-on-behalf`). Send it together
+with the header `X-On-Behalf-Of: <username>`:
+
+```sh
+ACT_TOKEN=$(curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect/token \
+  -d grant_type=client_credentials \
+  -d client_id=mcp-server -d client_secret=mcp-server-secret \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+```
+
 ### Which tickets you see
 
 Decided by the Access Policy (OPA, `policy/ticket-access.rego`) from the
@@ -202,7 +213,7 @@ Acting on behalf of a person:
 curl -s localhost:28802/api/tickets -H "Authorization: Bearer $ACT_TOKEN" -H "X-On-Behalf-Of: frank"
 ```
 
-(`ACT_TOKEN` is a token of `mcp-server`, secret `mcp-server-secret`.)
+(`ACT_TOKEN` is the token from the section Token above.)
 
 ### GraphQL
 
