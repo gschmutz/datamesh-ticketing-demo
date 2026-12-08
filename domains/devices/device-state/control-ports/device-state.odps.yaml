@@ -10,7 +10,7 @@ team:
   name: devices
 type: operational
 description:
-  purpose: Latest state of every device of the print management system: what it is, where it stands and what condition it is in.
+  purpose: "Latest state of every device of the print management system: what it is, where it stands and what condition it is in."
   usage: >-
     Consume the Kafka topic to react to device changes, or to look a device up by its tag (the key). Join it with
     print-job-event by the printer's device tag, and with tickets by the device tag a ticket carries.
