@@ -2,7 +2,7 @@
   "realm": "ticketing",
   "enabled": true,
   "sslRequired": "none",
-  "accessTokenLifespan": 300,
+  "accessTokenLifespan": 3600,
   "clients": [
     {
       "clientId": "demo-client",
@@ -18,7 +18,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "attributes": {
-        "access.token.lifespan": "300"
+        "access.token.lifespan": "3600"
       },
       "protocolMappers": [
         {
@@ -47,7 +47,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "attributes": {
-        "access.token.lifespan": "300"
+        "access.token.lifespan": "3600"
       },
       "protocolMappers": [
         {
@@ -76,7 +76,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "attributes": {
-        "access.token.lifespan": "300"
+        "access.token.lifespan": "3600"
       },
       "protocolMappers": [
         {
@@ -105,7 +105,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "attributes": {
-        "access.token.lifespan": "300"
+        "access.token.lifespan": "3600"
       },
       "protocolMappers": [
         {
@@ -134,7 +134,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "attributes": {
-        "access.token.lifespan": "300"
+        "access.token.lifespan": "3600"
       },
       "protocolMappers": [
         {
