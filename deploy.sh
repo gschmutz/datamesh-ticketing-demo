@@ -47,7 +47,10 @@ rsync -am --include='*/' --include='topics.yml' --exclude='*' domains "${JIKKOU}
 # about domain, visibility and compaction by a small script. Both fail the deploy before anything is started.
 echo ">> Checking the topic naming convention"
 python3 deploy/check-topics.py domains || exit 1
-set -a; . deploy/topic-naming.env; set +a
+# the regex is defined once, in infra/platys/config.yml (JIKKOU_validation_default_topic_name_regex), and reaches the
+# platform's Jikkou container through the generated docker-compose.yml: read it from there, so both validate the same
+VALIDATION_DEFAULT_TOPIC_NAME_REGEX=$(python3 -c "import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))['services']['jikkou']['environment']['VALIDATION_DEFAULT_TOPIC_NAME_REGEX'])" "${DATAPLATFORM_HOME}/docker-compose.yml")
+export VALIDATION_DEFAULT_TOPIC_NAME_REGEX
 docker run --rm -e JIKKOU_KAFKA_BROKERS_WAIT_FOR_ENABLED=false -e VALIDATION_DEFAULT_TOPIC_NAME_REGEX \
   -v "${JIKKOU}:/jikkou:ro" \
   -v "${DATAPLATFORM_HOME}/conf/jikkou/application.conf:/appuser/.jikkou/application.conf:ro" \

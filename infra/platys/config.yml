@@ -504,7 +504,8 @@
       JIKKOU_kafka_brokers_wait_for_enabled: true
       JIKKOU_kafka_brokers_wait_for_retry_backoff_ms: 10000
       JIKKOU_kafka_brokers_wait_for_timeout_ms: 120000
-      JIKKOU_validation_default_topic_name_regex: '[a-zA-Z0-9\\._\\-]+'
+      # naming convention of the Kafka topics (ADR 0011): <pub|priv>.<domain>.<name>.<state|event|cdc|command>.v<n>; no anchors, Jikkou matches the whole name
+      JIKKOU_validation_default_topic_name_regex: '(pub|priv)\\.[a-z0-9-]+\\.[a-z0-9-]+\\.(state|event|cdc|command)\\.v[0-9]+'
       JIKKOU_validation_default_topic_min_num_partitions: 1
       JIKKOU_validation_default_topic_min_replication_factor: 1
       

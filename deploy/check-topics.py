@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the rules of the topic naming convention (ADR 0011) that Jikkou's name validation cannot express.
 
-Pattern <pub|priv>.<domain>.<name>.<state|event|cdc|command>.v<n> is checked by Jikkou (deploy/topic-naming.env).
+Pattern <pub|priv>.<domain>.<name>.<state|event|cdc|command>.v<n> is checked by Jikkou (the regex is JIKKOU_validation_default_topic_name_regex in infra/platys/config.yml).
 Here, for every topic in every topics.yml below the given folder (default: domains):
   * the domain segment is the folder under domains/ the file lives in
   * pub topics are output ports (folder output-ports/) and every topic in output-ports/ is pub
