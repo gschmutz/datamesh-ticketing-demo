@@ -129,6 +129,11 @@ if [ -z "$(${PSQL} -c "select 1 from pg_database where datname='devices'")" ]; t
   echo ">> Creating the database devices"
   ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE devices" > /dev/null
 fi
+# Platys creates the owner of the database, the user devices (config.yml: POSTGRESQL_multiple_users), on a fresh volume only
+if [ -z "$(${PSQL} -c "select 1 from pg_roles where rolname='devices'")" ]; then
+  ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE USER devices WITH SUPERUSER PASSWORD 'devices'" > /dev/null
+fi
+${PSQL} -q -c "GRANT ALL PRIVILEGES ON DATABASE devices TO devices" > /dev/null
 if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata where schema_name='readmodel'")" ]; then
   echo ">> Creating the read model of the device product"
   apply domains/devices/device/output-ports/graphql/50_device-readmodel.sql
