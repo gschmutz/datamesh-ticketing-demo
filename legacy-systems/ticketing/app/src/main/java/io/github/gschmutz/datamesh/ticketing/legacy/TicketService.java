@@ -72,15 +72,15 @@ public class TicketService {
     @Transactional
     public Person addPerson(Requests.CreatePerson r) {
         String n = username(r.username());
-        limit("first name", r.firstName(), 100);
-        limit("last name", r.lastName(), 100);
-        limit("email", r.email(), 200);
-        limit("phone", r.phone(), 40);
+        if (blankToNull(r.firstName()) != null || blankToNull(r.lastName()) != null || blankToNull(r.email()) != null
+                || blankToNull(r.phone()) != null) {
+            throw new IllegalArgumentException("Names, email and phone are not entered here: they come from the employee "
+                    + "data product. Add the person by username only.");
+        }
         if (repo.findPerson(n).isPresent()) {
             throw new DuplicateKeyException("Person '" + n + "' already exists (usernames are not case sensitive)");
         }
-        return repo.insertPerson(n, new Requests.CreatePerson(n, blankToNull(r.firstName()), blankToNull(r.lastName()),
-                blankToNull(r.email()), blankToNull(r.phone())));
+        return repo.insertPerson(n, new Requests.CreatePerson(n, null, null, null, null));
     }
 
     @Transactional(readOnly = true)

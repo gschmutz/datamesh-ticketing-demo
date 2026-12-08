@@ -1,0 +1,5 @@
+{
+  "subjects": [
+    {"subject": "pub.employees.employee.state.v1-value", "compatibility": "BACKWARD", "register": "../output-ports/kafka-employee-state/employee-state.avsc"}
+  ]
+}

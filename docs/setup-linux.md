@@ -121,6 +121,7 @@ curl -s http://localhost:28800/api/tickets | head      # legacy application
 domains/ticketing/ticket-state/tests/e2e.sh            # ticket CDC -> adapter -> ticket-state product
 domains/devices/device/tests/e2e.sh                    # device domain, Kafka output ports
 domains/devices/device/tests/e2e-graphql.sh            # device GraphQL port with access policy
+domains/employees/employee/tests/e2e.sh                # employee master -> Kafka -> legacy usr table, GraphQL port
 ```
 
 The other scripts under `domains/*/**/tests/` cover the front doors, PII masking, the knowledge base, the MCP server
@@ -135,6 +136,7 @@ from step 2) run with `mvn verify`, the OPA policies with `opa test domains -v` 
 | ticket-state REST / GraphiQL | http://localhost:28802/api/tickets, http://localhost:28802/graphiql |
 | Knowledge search | http://localhost:28803 |
 | Device GraphQL | http://localhost:28804/graphql |
+| Employee GraphQL / master REST | http://localhost:28805/graphql, http://localhost:28806/api/employees |
 | AKHQ (Kafka) | http://localhost:28107 (`admin` / `abc123!`) |
 | Kafka Connect UI | http://localhost:28103 |
 | Keycloak | http://keycloak.platysplatform.io:28204 (`admin` / `abc123!`) |

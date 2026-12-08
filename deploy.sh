@@ -34,7 +34,7 @@ cp deploy/docker-compose.override.yml "${DATAPLATFORM_HOME}/"
 # PostgreSQL init scripts run in file-name order (<nn>_*.sql): legacy schema 10, CDC access 20, read model 30
 INIT="${DATAPLATFORM_HOME}/init/postgresql"
 rm -f "${INIT}/10_ticketing.sql"   # single file used before the scripts moved into the products
-find legacy-systems domains -name '*.sql' -exec cp {} "${INIT}/" \;
+find legacy-systems domains -name '*.sql' -not -path '*/src/test/*' -exec cp {} "${INIT}/" \;
 
 # Jikkou topic definitions (topics.yml of input ports, output ports and commands); Jikkou applies the folder recursively.
 # The flat files of the old layout are removed, they would define the same topics twice.
@@ -93,7 +93,9 @@ for entry in legacy-systems/ticketing/app:legacy-app \
              domains/ticketing/ticket-state/processing/api:ticket-state-api \
              domains/ticketing/commands/create-ticket/handler:command-handler \
              domains/ticketing/ticket-advisor:ticket-advisor \
-             domains/devices/device/processing/api:device-api; do
+             domains/devices/device/processing/api:device-api \
+             domains/employees/employee/processing/master-app:employee-master \
+             domains/employees/employee/processing/api:employee-api; do
   docker build -q -t "ticketing/${entry#*:}:latest" "${entry%%:*}" > /dev/null
 done
 # chatvoice adapter: build context is the product folder so the Avro schema of the output port is included
@@ -142,12 +144,26 @@ if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata wher
   echo ">> Creating the legacy print management system and its CDC access"
   apply $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
 fi
+# The database employees (the employee master in the schema hr, the read model of the employee product): same procedure
+if [ -z "$(${PSQL} -c "select 1 from pg_database where datname='employees'")" ]; then
+  echo ">> Creating the database employees"
+  ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE employees" > /dev/null
+fi
+if [ -z "$(${PSQL} -c "select 1 from pg_roles where rolname='employees'")" ]; then
+  ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE USER employees WITH SUPERUSER PASSWORD 'employees'" > /dev/null
+fi
+${PSQL} -q -c "GRANT ALL PRIVILEGES ON DATABASE employees TO employees" > /dev/null
+if [ -z "$(${PSQL} -d employees -c "select 1 from information_schema.schemata where schema_name='hr'")" ]; then
+  echo ">> Creating the employee master and the read model of the employee product"
+  apply $(find domains -name '6[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+fi
 # one-time: the print management system used to live in its own database printmgmt
 CONNECT_URL=${CONNECT_URL} deploy/migrate-printmgmt-into-devices.sh
 
 # The device tag of a ticket was added later: an existing database gets the columns here (the init scripts have them for a fresh one)
 docker exec postgresql psql -U postgres -d ticketing -q -c "ALTER TABLE legacy.tkt ADD COLUMN IF NOT EXISTS dvc_tg VARCHAR(40)" \
-  -c "ALTER TABLE readmodel.ticket ADD COLUMN IF NOT EXISTS device_tag VARCHAR(40)" > /dev/null
+  -c "ALTER TABLE readmodel.ticket ADD COLUMN IF NOT EXISTS device_tag VARCHAR(40)" \
+  -c "CREATE UNIQUE INDEX IF NOT EXISTS usr_nm_lower_idx ON legacy.usr (lower(usr_nm))" > /dev/null   # the employee feed upserts by it (ADR 0016)
 
 # ---- 5. Schema Registry settings declared by the products, and the Debezium connectors of the input ports ----
 echo ">> Applying Schema Registry settings"
@@ -159,6 +175,27 @@ for CONNECTOR_JSON in $(find domains -path '*/input-ports/*/connector.json'); do
   CONFIG=$(python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))['config']))" "${CONNECTOR_JSON}")
   curl -fsS -X PUT -H 'Content-Type: application/json' --data "${CONFIG}" "${CONNECT_URL}/connectors/${NAME}/config" > /dev/null
 done
+
+# ---- 5b. the employee master publishes its employees; they feed the table usr of the legacy ticketing system ----
+# Debezium reads the outbox from a replication slot that exists once the connector runs: ask the master to publish every
+# employee only then (idempotent: the topic is compacted, the sync upserts by username).
+echo ">> Waiting for the employee outbox connector"
+for i in $(seq 1 60); do
+  [ "$(curl -fsS "${CONNECT_URL}/connectors/employees-outbox-cdc/status" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin)["tasks"][0]["state"])' 2>/dev/null)" = "RUNNING" ] && break
+  sleep 2
+done
+echo ">> Publishing the employees"
+for i in $(seq 1 60); do
+  curl -fsS -X POST http://localhost:28806/api/employees/republish > /dev/null 2>&1 && break
+  sleep 2
+done
+echo ">> Waiting until the employees have reached the legacy system (table usr)"
+SYNCED=""
+for i in $(seq 1 60); do
+  [ "$(docker exec postgresql psql -U postgres -d ticketing -tA -c "select count(*) from legacy.usr where usr_eml is not null")" -ge 10 ] 2>/dev/null && { SYNCED=yes; break; }
+  sleep 2
+done
+[ -n "${SYNCED}" ] || echo "   the employees have not reached the legacy system yet (check the stream employee-to-legacy-usr in Redpanda Connect)"
 
 # ---- 6. register teams, contracts and products in the Data Contract Manager (optional) ----
 # Needs an organization API key (create it in the manager under Settings): export DCM_API_KEY or put it
@@ -185,8 +222,10 @@ Ticketing demo is up:
   MCP server       http://localhost:28801/mcp   (Streamable HTTP, bearer token required)
   Product REST API http://localhost:28802/api/tickets   (ticket-state, read-only)
   Product GraphQL  http://localhost:28802/graphql       (GraphiQL UI: http://localhost:28802/graphiql)
-  Print mgmt (legacy)  psql -h localhost -U printmgmt -d printmgmt  (password: printmgmt); traffic: legacy-systems/printmgmt/simulator/simulate.py
+  Print mgmt (legacy)  psql -h localhost -U printmgmt -d devices  (password: printmgmt, schema pm); traffic: legacy-systems/printmgmt/simulator/simulate.py
   Device GraphQL   http://localhost:28804/graphql        (GraphiQL UI: http://localhost:28804/graphiql, bearer token required)
+  Employee GraphQL http://localhost:28805/graphql        (GraphiQL UI: http://localhost:28805/graphiql, bearer token required)
+  Employee master  http://localhost:28806/api/employees  (REST, no authentication; PUT /api/employees/<username>)
   Bot webhook      POST http://localhost:28741/aristech   (Redpanda Connect, no authentication)
   Create-ticket front door  POST http://localhost:28740/create-ticket   (-> priv.ticketing.create-ticket.command.v1, bearer token required)
   Add-comment front door    POST http://localhost:28742/add-comment     (-> priv.ticketing.add-comment.command.v1, bearer token required)

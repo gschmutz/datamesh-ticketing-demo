@@ -43,20 +43,14 @@ public class UiController {
     }
 
     @PostMapping("/persons")
-    public String addPerson(@RequestParam String username, @RequestParam(required = false) String firstName,
-                            @RequestParam(required = false) String lastName, @RequestParam(required = false) String email,
-                            @RequestParam(required = false) String phone, Model model, RedirectAttributes ra) {
+    public String addPerson(@RequestParam String username, Model model, RedirectAttributes ra) {
         try {
-            Person p = service.addPerson(new Requests.CreatePerson(username, firstName, lastName, email, phone));
+            Person p = service.addPerson(new Requests.CreatePerson(username, null, null, null, null));
             ra.addFlashAttribute("message", "Person " + p.username() + " added.");
             return "redirect:/";
         } catch (IllegalArgumentException | DuplicateKeyException e) {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("username", username);
-            model.addAttribute("firstName", firstName);
-            model.addAttribute("lastName", lastName);
-            model.addAttribute("email", email);
-            model.addAttribute("phone", phone);
             return "person-new";
         }
     }

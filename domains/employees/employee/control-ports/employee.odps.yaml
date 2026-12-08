@@ -1,0 +1,39 @@
+# Open Data Product Standard (ODPS) v1.1.0 - descriptor of the employee data product
+apiVersion: v1.1.0
+kind: DataProduct
+id: employees.employee
+name: employee
+version: 1.0.0
+status: draft
+domain: employees
+team:
+  name: employees
+type: source-aligned
+description:
+  purpose: "The people of the company and where they work: the master of their personal data (name, email, phone numbers, addresses) and of their work data (department, job title, location)."
+  usage: >-
+    Consume the Kafka topic employee-state for the latest state of every employee (the key is the employee id; the username is
+    the identifier the other systems know a person by), or query the GraphQL API. The ticketing system gets the names, emails and
+    phone numbers of its people from this product.
+  limitations: >-
+    The employee master is a demo application: its REST API has no authentication and employees are never deleted (a person who
+    left is set to inactive). The product contains personal data: the GraphQL API masks it according to the Access Policy; the
+    Kafka topic carries it unmasked, so access to that topic must be limited. The data reaches Kafka through a transactional
+    outbox, so it lags the master by a few seconds.
+tags: [employees, source-aligned, pii, data-mesh-demo]
+outputPorts:
+  - id: employees.employee.kafka-employee-state
+    name: kafka-employee-state
+    description: Log-compacted Kafka topic, keyed by employee id, one Avro record per employee with the latest state, published from the master's transactional outbox.
+    type: kafka
+    version: 1.0.0
+    contractId: employees.employee-state.kafka
+  - id: employees.employee.graphql
+    name: graphql
+    description: Read-only GraphQL API over a read model of the topic. Personal data is masked according to the Access Policy.
+    type: api
+    version: 1.0.0
+    contractId: employees.employee.graphql
+customProperties:
+  - property: consumers
+    value: "legacy ticketing system: the table usr is fed from pub.employees.employee.state.v1 by the stream employee-to-legacy-usr (ADR 0016)"

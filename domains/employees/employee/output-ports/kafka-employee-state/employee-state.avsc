@@ -1,0 +1,33 @@
+{
+  "type": "record",
+  "name": "EmployeeState",
+  "namespace": "io.github.gschmutz.datamesh.employees",
+  "doc": "Latest state of an employee: who the person is and where they work. Key: the employee id. The employee master is the master of the personal data.",
+  "fields": [
+    {"name": "id", "type": "string", "doc": "Stable identifier of the employee (UUID), never changes"},
+    {"name": "username", "type": "string", "doc": "The name the person is known by in every system (lower case, unique, never changes)"},
+    {"name": "firstName", "type": "string", "doc": "Personal data"},
+    {"name": "lastName", "type": "string", "doc": "Personal data"},
+    {"name": "email", "type": ["null", "string"], "default": null, "doc": "Personal data"},
+    {"name": "department", "type": ["null", "string"], "default": null},
+    {"name": "jobTitle", "type": ["null", "string"], "default": null},
+    {"name": "location", "type": ["null", "string"], "default": null, "doc": "Office location, for example Zurich HQ"},
+    {"name": "active", "type": "boolean", "default": true, "doc": "false once the person has left; the record is kept"},
+    {"name": "phones", "type": {"type": "array", "items": {
+      "type": "record", "name": "Phone", "doc": "Personal data",
+      "fields": [
+        {"name": "number", "type": "string"},
+        {"name": "type", "type": ["null", "string"], "default": null, "doc": "WORK or MOBILE"}
+      ]}}, "default": []},
+    {"name": "addresses", "type": {"type": "array", "items": {
+      "type": "record", "name": "Address", "doc": "Personal data",
+      "fields": [
+        {"name": "street", "type": ["null", "string"], "default": null},
+        {"name": "zipCode", "type": ["null", "string"], "default": null},
+        {"name": "city", "type": "string"},
+        {"name": "country", "type": ["null", "string"], "default": null},
+        {"name": "type", "type": ["null", "string"], "default": null, "doc": "WORK or HOME"}
+      ]}}, "default": []},
+    {"name": "updatedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Latest change to the employee record"}
+  ]
+}

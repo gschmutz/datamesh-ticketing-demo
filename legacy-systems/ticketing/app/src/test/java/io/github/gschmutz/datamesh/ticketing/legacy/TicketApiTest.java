@@ -31,6 +31,29 @@ class TicketApiTest {
             .withCopyFileToContainer(MountableFile.forHostPath("../db/10_legacy-schema.sql"),
                     "/docker-entrypoint-initdb.d/10_legacy-schema.sql");
 
+    /**
+     * The personal data of a person is not entered in the legacy system: the employee data product feeds it (ADR 0016).
+     * The test does what that feed does: it upserts the person by username.
+     */
+    static void employee(String username, String first, String last, String email) {
+        try (var c = java.sql.DriverManager.getConnection(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+             var st = c.prepareStatement("""
+                     INSERT INTO legacy.usr(usr_nm, usr_fnm, usr_lnm, usr_eml) VALUES (?, ?, ?, ?)
+                     ON CONFLICT (lower(usr_nm)) DO UPDATE SET usr_fnm = EXCLUDED.usr_fnm, usr_lnm = EXCLUDED.usr_lnm,
+                         usr_eml = EXCLUDED.usr_eml""")) {
+            st.setString(1, username); st.setString(2, first); st.setString(3, last); st.setString(4, email);
+            st.executeUpdate();
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @org.junit.jupiter.api.BeforeAll
+    static void people() {
+        employee("frank", "Frank", "Meier", "frank.meier@example.com");
+        employee("grace", "Grace", "Keller", "grace.keller@example.com");
+    }
+
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
         r.add("spring.datasource.url", () -> DB.getJdbcUrl() + "&currentSchema=legacy");
@@ -120,15 +143,22 @@ class TicketApiTest {
     }
 
     @Test
-    void aPersonIsAddedWithOptionalDataAndStoredInLowerCase() {
-        var r = addPerson(Map.of("username", "Mallory.Test", "firstName", "Mallory", "lastName", "Test",
-                "email", "mallory@example.com", "phone", "+41 79 000 00 00"));
+    void aPersonIsAddedByUsernameOnlyAndStoredInLowerCase() {
+        var r = addPerson(Map.of("username", "Mallory.Test"));
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(r.getBody().get("username")).isEqualTo("mallory.test");
-        assertThat(r.getBody().get("email")).isEqualTo("mallory@example.com");
-        var minimal = addPerson(Map.of("username", "nico-minimal"));
-        assertThat(minimal.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(minimal.getBody().get("firstName")).isNull();
+        assertThat(r.getBody().get("firstName")).isNull();
+        assertThat(r.getBody().get("email")).isNull();
+    }
+
+    @Test
+    void personalDataIsNotAcceptedHere() {
+        for (String field : new String[] {"firstName", "lastName", "email", "phone"}) {
+            var r = addPerson(Map.of("username", "mallory-" + field.toLowerCase(), field, "x"));
+            assertThat(r.getStatusCode()).as(field).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat((String) r.getBody().get("error")).contains("employee");
+        }
+        assertThat(search("mallory-")).isEmpty();
     }
 
     @Test
@@ -137,16 +167,15 @@ class TicketApiTest {
         var dup = addPerson(Map.of("username", "OLIVIA"));
         assertThat(dup.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat((String) dup.getBody().get("error")).contains("already exists");
-        assertThat(addPerson(Map.of("username", "frank")).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);   // seeded person
+        assertThat(addPerson(Map.of("username", "frank")).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);   // an employee
         for (String bad : new String[] {"has space", "", "ümlaut", "x".repeat(101)}) {
             assertThat(addPerson(Map.of("username", bad)).getStatusCode()).as(bad).isEqualTo(HttpStatus.BAD_REQUEST);
         }
-        assertThat(addPerson(Map.of("username", "pat", "email", "e".repeat(201))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void searchMatchesUsernameNamesAndEmailCaseInsensitivelyAndIsLimited() {
-        addPerson(Map.of("username", "quentin", "firstName", "Quentin", "lastName", "Zimmermann", "email", "qz@search.example"));
+        employee("quentin", "Quentin", "Zimmermann", "qz@search.example");
         assertThat(search("QUEN")).extracting(m -> m.get("username")).containsExactly("quentin");
         assertThat(search("zimmer")).hasSize(1);
         assertThat(search("@search.example")).hasSize(1);
@@ -182,7 +211,6 @@ class TicketApiTest {
         assertThat(http.getForEntity("/", String.class).getBody()).contains("+ New person").contains("persons.js");
         var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
         form.add("username", "Ursula");
-        form.add("firstName", "Ursula");
         var headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
         http.postForEntity("/persons", new HttpEntity<>(form, headers), String.class);

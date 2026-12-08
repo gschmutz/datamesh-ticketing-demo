@@ -1,0 +1,64 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the graphql output port of the employee product
+apiVersion: v3.2.0
+kind: DataContract
+id: employees.employee.graphql
+name: employee (GraphQL API)
+version: 1.0.0
+status: draft
+domain: employees
+team:
+  name: employees
+dataProduct: employee
+description:
+  purpose: "The people of the company with their work data, and their personal data for those who may see it, for applications and tools that want to query them."
+  usage: POST /graphql with the queries employee(username) and employees(filter, limit, offset). GraphiQL is served at /graphiql.
+  limitations: >-
+    Read-only and eventually consistent with the employee master (served from a read model that lags it by a few seconds).
+    Results are paged, at most 200 per request. Every request needs an OAuth2 access token (client-credentials flow, see roles).
+    Work data (username, department, job title, location, active) is shown to every caller; personal data (names, email,
+    phone numbers, street and zip code) is masked unless the caller holds the role employees-read-pii, or names the employee as
+    the Subject. A caller that names a Subject without being allowed to gets a FORBIDDEN error. If the policy cannot be evaluated the
+    personal data is masked. The Subject is named in the HTTP header X-On-Behalf-Of.
+servers:
+  - server: local
+    type: api
+    location: http://localhost:28805/graphql
+    description: >-
+      Read-only GraphQL API over the read model; defined by employee.graphqls in this folder.
+roles:
+  - role: employees-consumer
+    access: read
+    description: >-
+      A caller (OAuth2 client of the Keycloak realm ticketing) that presents an access token with the audience ticketing:
+      token endpoint http://localhost:28204/realms/ticketing/protocol/openid-connect/token, grant_type client_credentials.
+      Reads the work data of all employees and the masked personal data.
+  - role: employees-read-pii
+    access: read
+    description: >-
+      Realm role of a caller that sees the personal data of every employee unmasked. Held by no client by default.
+  - role: ticketing-act-on-behalf
+    access: read
+    description: >-
+      Realm role of a caller that may name a Subject in the request header X-On-Behalf-Of and then sees the personal data
+      of that person unmasked, and of nobody else. The same role and header as for the tickets (ADR 0010). Policy:
+      policy/employee-access.rego (ADR 0016).
+schema:
+  - name: Employee
+    logicalType: object
+    physicalType: json
+    description: One employee.
+    properties:
+      - {name: id, logicalType: string, physicalType: string, required: true, primaryKey: true}
+      - {name: username, logicalType: string, physicalType: string, required: true}
+      - {name: firstName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], description: "Masked as the initial and ***"}
+      - {name: lastName, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], description: "Masked as the initial and ***"}
+      - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii], description: "Masked as the initial, *** and the domain"}
+      - {name: department, logicalType: string, physicalType: string, required: false}
+      - {name: jobTitle, logicalType: string, physicalType: string, required: false}
+      - {name: location, logicalType: string, physicalType: string, required: false}
+      - {name: active, logicalType: boolean, physicalType: boolean, required: true}
+      - {name: phones, logicalType: array, physicalType: array, required: true, classification: restricted, tags: [pii], description: "Numbers are [REDACTED] when masked"}
+      - {name: addresses, logicalType: array, physicalType: array, required: true, classification: restricted, tags: [pii], description: "Street and zip code are [REDACTED] when masked; city and country stay"}
+      - {name: updatedAt, logicalType: timestamp, physicalType: string, required: true, description: "ISO-8601, UTC"}
+slaProperties:
+  - {property: latency, value: 10, unit: s, description: "Typical lag behind the master"}

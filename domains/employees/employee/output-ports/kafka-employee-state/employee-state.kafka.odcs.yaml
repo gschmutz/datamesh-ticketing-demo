@@ -1,0 +1,71 @@
+# Open Data Contract Standard (ODCS) v3.2.0 - contract of the Kafka output port of the employee product
+apiVersion: v3.2.0
+kind: DataContract
+id: employees.employee-state.kafka
+name: employee-state (Kafka)
+version: 1.0.0
+status: draft
+domain: employees
+team:
+  name: employees
+dataProduct: employee
+description:
+  purpose: Latest state of every employee, one record per employee, from the master of the personal data of the people.
+  usage: Read the topic from the beginning to get every employee; later records replace earlier ones with the same key. The username is the identifier the other systems use for a person.
+  limitations: >-
+    Delivery is at-least-once and ordered per employee (the key); duplicates are possible but harmless because every record is
+    a full state. The topic is compacted, so only the latest state per employee is kept, not the history. Employees are never
+    deleted: a person who left has active=false. The records carry personal data (see the fields tagged pii) unmasked: masking
+    is applied only by the GraphQL port, so only authorized readers of the topic may be given access.
+servers:
+  - server: local
+    type: kafka
+    host: kafka-1:19092
+    format: avro
+    description: >-
+      Topic pub.employees.employee.state.v1. Log compaction (cleanup.policy=compact). Key: the employee id as string.
+      Value schema in Schema Registry (subject pub.employees.employee.state.v1-value, compatibility BACKWARD);
+      source: employee-state.avsc. Written by Debezium from the transactional outbox of the master.
+schema:
+  - name: EmployeeState
+    logicalType: object
+    physicalType: avro
+    description: One record per employee.
+    properties:
+      - {name: id, logicalType: string, physicalType: string, required: true, primaryKey: true, description: "Stable identifier (UUID), never changes"}
+      - {name: username, logicalType: string, physicalType: string, required: true, description: "The name the person is known by in every system; lower case, unique, never changes"}
+      - {name: firstName, logicalType: string, physicalType: string, required: true, classification: restricted, tags: [pii]}
+      - {name: lastName, logicalType: string, physicalType: string, required: true, classification: restricted, tags: [pii]}
+      - {name: email, logicalType: string, physicalType: string, required: false, classification: restricted, tags: [pii]}
+      - {name: department, logicalType: string, physicalType: string, required: false}
+      - {name: jobTitle, logicalType: string, physicalType: string, required: false}
+      - {name: location, logicalType: string, physicalType: string, required: false}
+      - {name: active, logicalType: boolean, physicalType: boolean, required: true, description: "false once the person has left; the record is kept"}
+      - name: phones
+        logicalType: array
+        physicalType: array
+        required: true
+        classification: restricted
+        tags: [pii]
+        items:
+          logicalType: object
+          properties:
+            - {name: number, logicalType: string, physicalType: string, required: true}
+            - {name: type, logicalType: string, physicalType: string, required: false, description: "WORK or MOBILE"}
+      - name: addresses
+        logicalType: array
+        physicalType: array
+        required: true
+        classification: restricted
+        tags: [pii]
+        items:
+          logicalType: object
+          properties:
+            - {name: street, logicalType: string, physicalType: string, required: false}
+            - {name: zipCode, logicalType: string, physicalType: string, required: false}
+            - {name: city, logicalType: string, physicalType: string, required: true}
+            - {name: country, logicalType: string, physicalType: string, required: false}
+            - {name: type, logicalType: string, physicalType: string, required: false, description: "WORK or HOME"}
+      - {name: updatedAt, logicalType: timestamp, physicalType: long, required: true, description: "Latest change to the employee record (timestamp-millis)"}
+slaProperties:
+  - {property: latency, value: 10, unit: s, description: "Typical lag behind the master"}

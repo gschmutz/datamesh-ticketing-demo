@@ -179,6 +179,10 @@
       {
         "name": "devices-read-pii",
         "description": "Sees the usernames of print jobs unmasked. Held by no client by default"
+      },
+      {
+        "name": "employees-read-pii",
+        "description": "Sees the personal data of every employee unmasked. Held by no client by default"
       }
     ]
   },

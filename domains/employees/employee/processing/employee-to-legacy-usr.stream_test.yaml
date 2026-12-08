@@ -1,0 +1,26 @@
+# Offline test of the mapping (the processor after the decoding, which needs Schema Registry).
+# Run: docker run --rm -v "$PWD:/c:ro" docker.redpanda.com/redpandadata/connect:4 test /c/...
+tests:
+  - name: an employee becomes a person with the first phone number
+    target_processors: ./employee-to-legacy-usr.stream.yaml#/pipeline/processors/1
+    input_batch:
+      - content: '{"id":"1","username":"Frank","firstName":"Frank","lastName":"Meier","email":"frank.meier@example.com","phones":[{"number":"+41 79 555 01 11","type":"MOBILE"},{"number":"+41 1","type":null}],"addresses":[]}'
+    output_batches:
+      - - json_equals:
+            username: frank
+            firstName: Frank
+            lastName: Meier
+            email: frank.meier@example.com
+            phone: "+41 79 555 01 11"
+
+  - name: no phone and no email stay empty
+    target_processors: ./employee-to-legacy-usr.stream.yaml#/pipeline/processors/1
+    input_batch:
+      - content: '{"id":"2","username":"zed","firstName":"Zed","lastName":"Zero","email":null,"phones":[],"addresses":[]}'
+    output_batches:
+      - - json_equals:
+            username: zed
+            firstName: Zed
+            lastName: Zero
+            email: null
+            phone: null

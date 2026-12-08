@@ -1,0 +1,14 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/employees?currentSchema=hr}
+    username: ${DB_USER:employees}
+    password: ${DB_PASSWORD:employees}
+outbox:
+  # the topic the outbox is published to (by Debezium); its name is the subject prefix in Schema Registry
+  topic: pub.employees.employee.state.v1
+  schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+logging:
+  level:
+    io.confluent: WARN
