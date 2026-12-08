@@ -152,18 +152,43 @@ decide what you see:
 | `knowledge-read-internal` | `public` and `internal` articles |
 | neither | 403 |
 
-In the demo realm the `voicebot` client has `knowledge-read` (public
-only) and `mcp-server` has `knowledge-read-internal`. The roles of every
-client are in `deploy/keycloak/ticketing-realm.json`. The example below
-uses `demo-client`; if it gets a 403, use a client that has a knowledge
-role.
+In the demo realm:
+
+| Client (secret) | Knowledge role | Sees |
+|-----------------|----------------|------|
+| `demo-client` (`demo-client-secret`) | `knowledge-read-internal` | public and internal |
+| `mcp-server` (`mcp-server-secret`) | `knowledge-read-internal` | public and internal |
+| `voicebot` (`voicebot-secret`) | `knowledge-read` | public only |
+
+The roles of every client are in `deploy/keycloak/ticketing-realm.json`.
+Get a token by naming the client; this example uses `mcp-server`, change
+`client_id` and `client_secret` for another one:
 
 ```sh
 TOKEN=$(curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect/token \
   -d grant_type=client_credentials \
-  -d client_id=demo-client -d client_secret=demo-client-secret \
+  -d client_id=mcp-server -d client_secret=mcp-server-secret \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+echo $TOKEN
+```
+
+The guides for the other products call the same `mcp-server` token
+`ACT_TOKEN`: it is the token of a caller that acts on behalf of a person
+(role `ticketing-act-on-behalf`):
+
+```sh
+ACT_TOKEN=$(curl -s -X POST localhost:28204/realms/ticketing/protocol/openid-connect/token \
+  -d grant_type=client_credentials \
+  -d client_id=mcp-server -d client_secret=mcp-server-secret \
   | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
 ```
+
+The knowledge search takes no `X-On-Behalf-Of` header: what you see depends
+only on the knowledge role of the token.
+
+Send it as `Authorization: Bearer $TOKEN`. With the `voicebot` token the
+internal articles answer 404, as the bot is meant to see customer-safe
+articles only.
 
 ### Search
 
