@@ -128,6 +128,13 @@ cd "${ROOT}"
 until docker exec postgresql pg_isready -U postgres > /dev/null 2>&1; do sleep 2; done
 PSQL="docker exec postgresql psql -U postgres -tA"
 apply() { for F in "$@"; do docker exec -i postgresql psql -U postgres -v ON_ERROR_STOP=1 -q < "${F}" > /dev/null; done; }
+# The ticketing database is created by the PostgreSQL init (legacy schema 10, CDC access 20, read model 30). If that init
+# stopped half way on an earlier start, the database exists without its schemas: apply the three scripts here.
+if [ -n "$(${PSQL} -c "select 1 from pg_database where datname='ticketing'")" ] \
+   && [ -z "$(${PSQL} -d ticketing -c "select 1 from information_schema.schemata where schema_name='legacy'")" ]; then
+  echo ">> Creating the legacy ticketing system and the read model of ticket-state (the PostgreSQL init did not complete)"
+  apply $(find legacy-systems domains -name '[123][0-9]_*.sql' -not -path '*/target/*' -not -path '*/src/test/*' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+fi
 if [ -z "$(${PSQL} -c "select 1 from pg_database where datname='devices'")" ]; then
   echo ">> Creating the database devices"
   ${PSQL} -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE devices" > /dev/null

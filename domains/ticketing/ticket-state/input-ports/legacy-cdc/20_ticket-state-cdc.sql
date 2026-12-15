@@ -3,7 +3,12 @@
 \connect ticketing
 
 -- ===================== Debezium (CDC) =====================
-CREATE ROLE debezium WITH LOGIN REPLICATION PASSWORD 'debezium';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'debezium') THEN
+    CREATE ROLE debezium WITH LOGIN REPLICATION PASSWORD 'debezium';
+  END IF;
+END $$;
+GRANT CONNECT ON DATABASE ticketing TO debezium;
 GRANT USAGE ON SCHEMA legacy TO debezium;
 -- the tables the adapter needs: tickets, comments, the people they refer to, and the request keys.
 -- The code tables (tkt_stat, tkt_prio) are not captured: their codes are fixed and decoded by the adapter.
