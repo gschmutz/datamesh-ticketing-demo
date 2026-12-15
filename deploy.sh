@@ -34,7 +34,8 @@ cp deploy/docker-compose.override.yml "${DATAPLATFORM_HOME}/"
 # PostgreSQL init scripts run in file-name order (<nn>_*.sql): legacy schema 10, CDC access 20, read model 30
 INIT="${DATAPLATFORM_HOME}/init/postgresql"
 rm -f "${INIT}/10_ticketing.sql"   # single file used before the scripts moved into the products
-find legacy-systems domains -name '*.sql' -not -path '*/src/test/*' -exec cp {} "${INIT}/" \;
+rm -f "${INIT}/00_test-db.sql"   # a test helper of the employee product that an earlier version copied here by mistake: it makes the PostgreSQL init fail
+find legacy-systems domains -name '*.sql' -not -path '*/src/test/*' -not -path '*/target/*' -exec cp {} "${INIT}/" \;
 
 # Jikkou topic definitions (topics.yml of input ports, output ports and commands); Jikkou applies the folder recursively.
 # The flat files of the old layout are removed, they would define the same topics twice.
@@ -142,7 +143,7 @@ if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata wher
 fi
 if [ -z "$(${PSQL} -d devices -c "select 1 from information_schema.schemata where schema_name='pm'")" ]; then
   echo ">> Creating the legacy print management system and its CDC access"
-  apply $(find legacy-systems domains -name '4[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+  apply $(find legacy-systems domains -name '4[0-9]_*.sql' -not -path '*/target/*' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
 fi
 # The database employees (the employee master in the schema hr, the read model of the employee product): same procedure
 if [ -z "$(${PSQL} -c "select 1 from pg_database where datname='employees'")" ]; then
@@ -155,7 +156,7 @@ fi
 ${PSQL} -q -c "GRANT ALL PRIVILEGES ON DATABASE employees TO employees" > /dev/null
 if [ -z "$(${PSQL} -d employees -c "select 1 from information_schema.schemata where schema_name='hr'")" ]; then
   echo ">> Creating the employee master and the read model of the employee product"
-  apply $(find domains -name '6[0-9]_*.sql' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+  apply $(find domains -name '6[0-9]_*.sql' -not -path '*/target/*' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
 fi
 # one-time: the print management system used to live in its own database printmgmt
 CONNECT_URL=${CONNECT_URL} deploy/migrate-printmgmt-into-devices.sh
